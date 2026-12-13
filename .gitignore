@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# Virtual environment
+venv/
+.env
+**/.env
+
+# Django
+db.sqlite3
+staticfiles/
+
+# Environment files
+.DS_Store
