@@ -20,5 +20,14 @@ class User(AbstractUser):
         blank=True
     )
 
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['phone'],
+                condition=~models.Q(phone=''),
+                name='unique_non_empty_user_phone'
+            )
+        ]
+
     def __str__(self):
         return self.username
