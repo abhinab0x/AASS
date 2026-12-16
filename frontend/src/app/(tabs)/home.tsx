@@ -1,114 +1,120 @@
 import {
   Alert,
+  ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 
-
+import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { protectedClient } from '@/services/api/protected-client';
-import { getApiError } from '@/utils/api-error';
+
 import {
   Sprout,
-  ShieldCheck,
-  CircleUserRound,
+  Users,
 } from 'lucide-react-native';
 
-import Button from '@/components/ui/Button';
+import SocialHeader from '@/components/layout/SocialHeader';
+import { Palette } from '@/constants/design';
 import { useAuthStore } from '@/stores/auth.store';
 
 export default function HomeScreen() {
   const user = useAuthStore((state) => state.user);
 
-  const logout = useAuthStore((state) => state.logout);
-  const loading = useAuthStore((state) => state.isLoading);
+  const displayName =
+    user?.first_name?.trim() ||
+    user?.username ||
+    'Farmer';
 
-  
-
-  async function handleLogout() {
-    const success = await logout();
-    const message = useAuthStore.getState().error;
-
-    if (message) {
-      Alert.alert(
-        success ? 'Signed out' : 'Logout failed',
-        message
-      );
-    }
-  }
-  async function testSession() {
-  try {
-    const response = await protectedClient.get(
-      '/accounts/me/'
-    );
-
+  function handleSearch() {
     Alert.alert(
-      'Session verified',
-      `Authenticated as ${response.data.username}`
-    );
-  } catch (error) {
-    Alert.alert(
-      'Session check failed',
-      getApiError(error)
+      'Search',
+      'Community search is coming soon.'
     );
   }
-}
+
+  function handleMessages() {
+    Alert.alert(
+      'Messages',
+      'Private messaging is coming soon.'
+    );
+  }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        <Sprout size={30} color="#C9F0A6" />
-        <Text style={styles.brand}>agrosense</Text>
-      </View>
+    <SafeAreaView
+      edges={['top', 'left', 'right']}
+      style={styles.container}
+    >
+      <StatusBar style="light" />
 
-      <View style={styles.content}>
-        <View style={styles.avatar}>
-          <CircleUserRound size={54} color="#16803D" />
+      <SocialHeader
+        onSearch={handleSearch}
+        onMessages={handleMessages}
+      />
+
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.welcomeCard}>
+          <View style={styles.welcomeIcon}>
+            <Sprout
+              size={30}
+              color="#C9F0A6"
+            />
+          </View>
+
+          <Text style={styles.eyebrow}>
+            GROW TOGETHER
+          </Text>
+
+          <Text style={styles.welcomeTitle}>
+            Namaste, {displayName}!
+          </Text>
+
+          <Text style={styles.welcomeText}>
+            Connect with farmers, discover new ideas,
+            and grow a better tomorrow.
+          </Text>
         </View>
 
-        <Text style={styles.title}>
-          Welcome, {user?.username}!
-        </Text>
-
-        <Text style={styles.subtitle}>
-          Your farming community awaits.
-        </Text>
-
-        <View style={styles.sessionCard}>
-          <ShieldCheck size={30} color="#16803D" />
-
-          <Text style={styles.cardTitle}>
-            You&apos;re securely signed in
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>
+            Your feed
           </Text>
 
-          <Text style={styles.cardText}>
-            Your session is saved on this device.
-          </Text>
-
-          <Text style={styles.phone}>
-            {user?.phone}
+          <Text style={styles.sectionSubtitle}>
+            Stay connected with your farming community.
           </Text>
         </View>
 
-        <Text style={styles.subtitle}>
-          Your farmer news feed is coming next.
-        </Text>
-      </View>
+        <View style={styles.emptyCard}>
+          <View style={styles.emptyIcon}>
+            <Users
+              size={34}
+              color={Palette.primary}
+            />
+          </View>
 
-      <View style={styles.footer}>
-        <Button
-        title="Test Session"
-        onPress={testSession}
-        disabled={loading}
-        />
-        <Button
-          title="Log Out"
-          variant="outline"
-          loading={loading}
-          onPress={handleLogout}
-        />
-      </View>
+          <Text style={styles.emptyTitle}>
+            Good things are growing
+          </Text>
+
+          <Text style={styles.emptyText}>
+            Your agricultural community feed
+            is coming soon. Discover farm updates,
+            expert advice and stories from
+            fellow farmers.
+          </Text>
+
+          <View style={styles.badge}>
+            <Text style={styles.badgeText}>
+              COMING SOON
+            </Text>
+          </View>
+        </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -116,74 +122,120 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAF6',
-  },
-  header: {
     backgroundColor: '#123D29',
-    padding: 22,
-    flexDirection: 'row',
-    alignItems: 'center',
+  },
+
+  scroll: {
+    flex: 1,
+    backgroundColor: Palette.background,
+  },
+
+  content: {
+    padding: 16,
+    paddingBottom: 24,
+    gap: 20,
+  },
+
+  welcomeCard: {
+    backgroundColor: '#123D29',
+    borderRadius: 22,
+    padding: 24,
     gap: 10,
   },
-  brand: {
-    color: '#FFFFFF',
-    fontSize: 28,
-    fontWeight: '800',
-    letterSpacing: -1,
-  },
-  content: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 24,
-    gap: 16,
-  },
-  avatar: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    backgroundColor: '#DCFCE7',
+
+  welcomeIcon: {
+    width: 52,
+    height: 52,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.10)',
     alignItems: 'center',
     justifyContent: 'center',
+    marginBottom: 4,
   },
-  title: {
-    fontSize: 28,
+
+  eyebrow: {
+    color: '#C9F0A6',
+    fontSize: 11,
     fontWeight: '800',
-    color: '#123D29',
-    textAlign: 'center',
+    letterSpacing: 2,
   },
-  subtitle: {
-    color: '#6B7280',
-    fontSize: 15,
-    textAlign: 'center',
+
+  welcomeTitle: {
+    color: Palette.white,
+    fontSize: 29,
+    fontWeight: '800',
+    letterSpacing: -0.8,
   },
-  sessionCard: {
-    width: '100%',
-    backgroundColor: '#FFFFFF',
+
+  welcomeText: {
+    color: '#D4E5D8',
+    fontSize: 14,
+    lineHeight: 22,
+  },
+
+  sectionHeader: {
+    gap: 5,
+    paddingHorizontal: 2,
+  },
+
+  sectionTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: Palette.text,
+    letterSpacing: -0.5,
+  },
+
+  sectionSubtitle: {
+    fontSize: 13,
+    color: Palette.textSecondary,
+    lineHeight: 20,
+  },
+
+  emptyCard: {
+    backgroundColor: Palette.white,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#DCE5DC',
-    padding: 24,
+    borderColor: Palette.border,
+    padding: 28,
     alignItems: 'center',
-    gap: 12,
+    gap: 14,
   },
-  cardTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: '#123D29',
+
+  emptyIcon: {
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    backgroundColor: Palette.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  cardText: {
-    fontSize: 14,
-    color: '#6B7280',
+
+  emptyTitle: {
+    fontSize: 19,
+    fontWeight: '800',
+    color: Palette.text,
     textAlign: 'center',
   },
-  phone: {
-    color: '#16803D',
-    fontSize: 15,
-    fontWeight: '600',
+
+  emptyText: {
+    fontSize: 14,
+    color: Palette.textSecondary,
+    lineHeight: 22,
+    textAlign: 'center',
   },
-  footer: {
-  padding: 24,
-  gap: 12,
-},
+
+  badge: {
+    backgroundColor: Palette.primaryLight,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+    marginTop: 4,
+  },
+
+  badgeText: {
+    color: Palette.primaryDark,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1,
+  },
 });
