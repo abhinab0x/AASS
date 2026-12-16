@@ -19,10 +19,14 @@ import {
   Store,
   MessageSquare,
   ImageOff,
+  ThumbsUp,
+  Bookmark,
   type LucideIcon,
 } from 'lucide-react-native';
 
 import UserAvatar from '@/components/feed/UserAvatar';
+import PostActions from '@/components/feed/PostActions';
+
 import { Palette } from '@/constants/design';
 import { formatRelativeTime } from '@/utils/format-time';
 
@@ -32,10 +36,17 @@ import type {
   PostMedia,
 } from '@/types/feed';
 
+// ==========================================
+// TYPES
+// ==========================================
+
 interface PostCardProps {
   post: FeedPost;
   onAuthorPress: (post: FeedPost) => void;
   onOptionsPress: (post: FeedPost) => void;
+  onLike: (post: FeedPost) => void;
+  onComment: (post: FeedPost) => void;
+  onShare: (post: FeedPost) => void;
 }
 
 interface CategoryConfig {
@@ -44,6 +55,10 @@ interface CategoryConfig {
   background: string;
   foreground: string;
 }
+
+// ==========================================
+// CATEGORY CONFIGURATION
+// ==========================================
 
 const CATEGORY_CONFIG: Record<
   PostCategory,
@@ -85,6 +100,10 @@ const CATEGORY_CONFIG: Record<
   },
 };
 
+// ==========================================
+// POST IMAGE
+// ==========================================
+
 function PostImage({
   media,
 }: {
@@ -99,7 +118,10 @@ function PostImage({
     media.height > 0
       ? Math.max(
           0.8,
-          Math.min(2, media.width / media.height)
+          Math.min(
+            2,
+            media.width / media.height
+          )
         )
       : 4 / 3;
 
@@ -137,10 +159,17 @@ function PostImage({
   );
 }
 
+// ==========================================
+// POST CARD
+// ==========================================
+
 export default function PostCard({
   post,
   onAuthorPress,
   onOptionsPress,
+  onLike,
+  onComment,
+  onShare,
 }: PostCardProps) {
   const [expanded, setExpanded] = useState(false);
 
@@ -169,8 +198,19 @@ export default function PostCard({
     .filter(Boolean)
     .join(' · ');
 
+  const {
+    likesCount,
+    commentsCount,
+    sharesCount,
+    isLiked,
+    isSaved,
+  } = post.engagement;
+
   return (
     <View style={styles.card}>
+
+      {/* POST HEADER */}
+
       <View style={styles.header}>
         <Pressable
           accessibilityRole="button"
@@ -188,6 +228,9 @@ export default function PostCard({
           />
 
           <View style={styles.authorDetails}>
+
+            {/* AUTHOR NAME */}
+
             <View style={styles.nameRow}>
               <Text
                 numberOfLines={1}
@@ -204,6 +247,8 @@ export default function PostCard({
                 />
               )}
             </View>
+
+            {/* POST METADATA */}
 
             <View style={styles.metadataRow}>
               <Text
@@ -226,6 +271,19 @@ export default function PostCard({
           </View>
         </Pressable>
 
+        {/* SAVED POST INDICATOR */}
+
+        {isSaved && (
+          <Bookmark
+            size={19}
+            color={Palette.primary}
+            fill={Palette.primaryLight}
+            accessibilityLabel="Saved post"
+          />
+        )}
+
+        {/* POST OPTIONS */}
+
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Post options"
@@ -242,7 +300,12 @@ export default function PostCard({
         </Pressable>
       </View>
 
+      {/* POST CONTENT */}
+
       <View style={styles.body}>
+
+        {/* CATEGORY BADGE */}
+
         {post.category !== 'general' && (
           <View
             style={[
@@ -271,18 +334,24 @@ export default function PostCard({
           </View>
         )}
 
+        {/* POST TEXT */}
+
         {!!post.content && (
           <Text style={styles.content}>
             {visibleContent}
           </Text>
         )}
 
+        {/* EXPAND / COLLAPSE */}
+
         {isLongPost && (
           <Pressable
             accessibilityRole="button"
             accessibilityState={{ expanded }}
             onPress={() => {
-              setExpanded((current) => !current);
+              setExpanded(
+                (current) => !current
+              );
             }}
           >
             <Text style={styles.readMore}>
@@ -293,6 +362,8 @@ export default function PostCard({
           </Pressable>
         )}
       </View>
+
+      {/* POST MEDIA */}
 
       {post.media.length > 0 && (
         <View style={styles.mediaContainer}>
@@ -305,24 +376,65 @@ export default function PostCard({
         </View>
       )}
 
+      {/* ENGAGEMENT COUNTS */}
+
       <View style={styles.engagement}>
-        <Text style={styles.engagementText}>
-          {post.engagement.likesCount} likes
-        </Text>
+        <View style={styles.likesContainer}>
+          {likesCount > 0 && (
+            <View style={styles.reactionIcon}>
+              <ThumbsUp
+                size={12}
+                color={Palette.white}
+                strokeWidth={2.2}
+              />
+            </View>
+          )}
+
+          <Text style={styles.engagementText}>
+            {likesCount} {likesCount === 1
+              ? 'like'
+              : 'likes'}
+          </Text>
+        </View>
 
         <View style={styles.engagementRight}>
-          <Text style={styles.engagementText}>
-            {post.engagement.commentsCount} comments
-          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              `View ${commentsCount} comments`
+            }
+            onPress={() => onComment(post)}
+          >
+            <Text style={styles.engagementText}>
+              {commentsCount} {commentsCount === 1
+                ? 'comment'
+                : 'comments'}
+            </Text>
+          </Pressable>
 
           <Text style={styles.engagementText}>
-            {post.engagement.sharesCount} shares
+            {sharesCount} {sharesCount === 1
+              ? 'share'
+              : 'shares'}
           </Text>
         </View>
       </View>
+
+      {/* POST ACTION BUTTONS */}
+
+      <PostActions
+        isLiked={isLiked}
+        onLike={() => onLike(post)}
+        onComment={() => onComment(post)}
+        onShare={() => onShare(post)}
+      />
     </View>
   );
 }
+
+// ==========================================
+// STYLES
+// ==========================================
 
 const styles = StyleSheet.create({
   card: {
@@ -453,6 +565,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 13,
     gap: 8,
+  },
+
+  likesContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+
+  reactionIcon: {
+    width: 21,
+    height: 21,
+    borderRadius: 11,
+    backgroundColor: Palette.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 
   engagementRight: {
