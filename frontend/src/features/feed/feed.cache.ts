@@ -25,6 +25,14 @@ export interface ReactionSnapshot {
   likesCount: number;
 }
 
+export interface SaveSnapshot {
+  isSaved: boolean;
+}
+
+// ==================================================
+// INTERNAL CACHE UTILITIES
+// ==================================================
+
 function isInfiniteFeed(
   data: FeedListData
 ): data is InfiniteData<FeedResponse> {
@@ -94,8 +102,16 @@ function updateListData(
       : data;
   }
 
-  return updatePage(data, postId, updater);
+  return updatePage(
+    data,
+    postId,
+    updater
+  );
 }
+
+// ==================================================
+// READ CACHED POST
+// ==================================================
 
 export function getCachedPost(
   queryClient: QueryClient,
@@ -128,7 +144,7 @@ export function getCachedPost(
       feedKeys.detail(userId, postId)
     );
 
-  if (detail) {
+  if (detail && detail.id === postId) {
     return detail;
   }
 
@@ -160,6 +176,10 @@ export function getCachedPost(
   return undefined;
 }
 
+// ==================================================
+// UPDATE CACHED POST
+// ==================================================
+
 export function updateCachedPost(
   queryClient: QueryClient,
   userId: number,
@@ -190,6 +210,10 @@ export function updateCachedPost(
   );
 }
 
+// ==================================================
+// UPDATE CACHED ENGAGEMENT
+// ==================================================
+
 export function updateCachedEngagement(
   queryClient: QueryClient,
   userId: number,
@@ -202,12 +226,29 @@ export function updateCachedEngagement(
     queryClient,
     userId,
     postId,
-    (post) => ({
-      ...post,
-      engagement: updater(post.engagement),
-    })
+    (post) => {
+      const engagement = updater(
+        post.engagement
+      );
+
+      if (engagement === post.engagement) {
+        return post;
+      }
+
+      return {
+        ...post,
+        engagement,
+      };
+    }
   );
 }
+
+// ==================================================
+// REACTION UTILITIES
+// ==================================================
+
+// Preserve the original four-argument signature
+// used by usePostReaction.ts.
 
 export function applyOptimisticReaction(
   queryClient: QueryClient,
@@ -251,11 +292,16 @@ export function restoreCachedReaction(
     postId,
     (engagement) => ({
       ...engagement,
+
       isLiked: snapshot.isLiked,
+
       likesCount: snapshot.likesCount,
     })
   );
 }
+
+// Preserve the original three-argument signature
+// used by usePostReaction.ts.
 
 export function synchronizeCachedReaction(
   queryClient: QueryClient,
@@ -277,6 +323,90 @@ export function synchronizeCachedReaction(
     })
   );
 }
+
+// ==================================================
+// BOOKMARK UTILITIES
+// ==================================================
+
+export function applyOptimisticSave(
+  queryClient: QueryClient,
+  userId: number,
+  postId: number,
+  shouldSave: boolean
+): void {
+  updateCachedEngagement(
+    queryClient,
+    userId,
+    postId,
+    (engagement) => {
+      if (engagement.isSaved === shouldSave) {
+        return engagement;
+      }
+
+      return {
+        ...engagement,
+
+        isSaved: shouldSave,
+      };
+    }
+  );
+}
+
+export function restoreCachedSave(
+  queryClient: QueryClient,
+  userId: number,
+  postId: number,
+  snapshot: SaveSnapshot
+): void {
+  updateCachedEngagement(
+    queryClient,
+    userId,
+    postId,
+    (engagement) => {
+      if (
+        engagement.isSaved === snapshot.isSaved
+      ) {
+        return engagement;
+      }
+
+      return {
+        ...engagement,
+
+        isSaved: snapshot.isSaved,
+      };
+    }
+  );
+}
+
+export function synchronizeCachedSave(
+  queryClient: QueryClient,
+  userId: number,
+  serverPost: FeedPost
+): void {
+  updateCachedEngagement(
+    queryClient,
+    userId,
+    serverPost.id,
+    (engagement) => {
+      const isSaved =
+        serverPost.engagement.isSaved;
+
+      if (engagement.isSaved === isSaved) {
+        return engagement;
+      }
+
+      return {
+        ...engagement,
+
+        isSaved,
+      };
+    }
+  );
+}
+
+// ==================================================
+// QUERY LIFECYCLE UTILITIES
+// ==================================================
 
 export async function cancelPostQueries(
   queryClient: QueryClient,

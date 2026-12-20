@@ -1,6 +1,7 @@
 
 import {
   useCallback,
+  useRef,
   useState,
 } from 'react';
 
@@ -28,6 +29,7 @@ import {
   WifiOff,
   RefreshCw,
   AlertCircle,
+  Bookmark,
   X,
 } from 'lucide-react-native';
 
@@ -58,6 +60,10 @@ import {
   usePostReaction,
 } from '@/features/feed/usePostReaction';
 
+import {
+  usePostSave,
+} from '@/features/feed/usePostSave';
+
 import type {
   FeedPost,
   PostCategory,
@@ -67,6 +73,10 @@ export default function HomeScreen() {
   const user = useAuthStore(
     (state) => state.user
   );
+
+  // ==================================================
+  // REAL FEED
+  // ==================================================
 
   const {
     posts,
@@ -82,12 +92,20 @@ export default function HomeScreen() {
     loadMore,
   } = useRealFeed();
 
+  // ==================================================
+  // CREATE POST
+  // ==================================================
+
   const {
     publishPost,
     isPublishing,
     error: publishError,
     reset: resetPublish,
   } = useCreatePost();
+
+  // ==================================================
+  // POST REACTIONS
+  // ==================================================
 
   const {
     toggleReaction,
@@ -96,6 +114,29 @@ export default function HomeScreen() {
     error: reactionError,
     reset: resetReaction,
   } = usePostReaction();
+
+  // ==================================================
+  // SAVE AND UNSAVE POSTS
+  // ==================================================
+
+  const {
+    toggleSave,
+    isSaving,
+    error: saveError,
+    reset: resetSave,
+  } = usePostSave();
+
+  // Coordinate engagement mutations within
+  // this screen.
+
+  const engagementLock = useRef(false);
+
+  const isEngagementBusy =
+    isReacting || isSaving;
+
+  // ==================================================
+  // LOCAL SCREEN STATE
+  // ==================================================
 
   const [
     composerVisible,
@@ -107,14 +148,16 @@ export default function HomeScreen() {
     setInitialCategory,
   ] = useState<PostCategory>('general');
 
-  // Store the selected discussion.
   const [
     selectedPost,
     setSelectedPost,
   ] = useState<FeedPost | null>(null);
 
-  // Prefer the latest cached version of the post
-  // while the comments interface is open.
+  const [
+    saveFeedback,
+    setSaveFeedback,
+  ] = useState<string | null>(null);
+
   const activeCommentsPost =
     selectedPost
       ? posts.find(
@@ -132,6 +175,10 @@ export default function HomeScreen() {
       .trim() ||
     user?.username ||
     'Farmer';
+
+  // ==================================================
+  // POST COMPOSER HANDLERS
+  // ==================================================
 
   const openComposer = useCallback(
     (
@@ -169,6 +216,10 @@ export default function HomeScreen() {
     ]
   );
 
+  // ==================================================
+  // HEADER ACTIONS
+  // ==================================================
+
   const handleSearch = useCallback(() => {
     Alert.alert(
       'Search',
@@ -182,6 +233,10 @@ export default function HomeScreen() {
       'Private messaging is coming soon.'
     );
   }, []);
+
+  // ==================================================
+  // COMPOSER SHORTCUTS
+  // ==================================================
 
   const handleCompose = useCallback(() => {
     openComposer('general');
@@ -213,6 +268,10 @@ export default function HomeScreen() {
     openComposer('question');
   }, [openComposer]);
 
+  // ==================================================
+  // AUTHOR INFORMATION
+  // ==================================================
+
   const handleAuthorPress = useCallback(
     (post: FeedPost) => {
       const { author } = post;
@@ -235,38 +294,130 @@ export default function HomeScreen() {
     []
   );
 
+  // ==================================================
+  // LIKE AND UNLIKE
+  // ==================================================
+
   const handleLike = useCallback(
     async (post: FeedPost) => {
-      if (isReacting) {
+      if (
+        isEngagementBusy ||
+        engagementLock.current
+      ) {
         return;
       }
 
+      engagementLock.current = true;
+
       try {
+        resetReaction();
+
         await toggleReaction(post);
       } catch {
         // The reaction hook restores the
         // previous state and exposes the error.
+      } finally {
+        engagementLock.current = false;
       }
     },
     [
-      isReacting,
+      isEngagementBusy,
       toggleReaction,
+      resetReaction,
     ]
   );
 
-  // Open the real discussion interface.
+  // ==================================================
+  // SAVE AND UNSAVE
+  // ==================================================
+
+  const handleSave = useCallback(
+    async (post: FeedPost) => {
+      if (
+        isEngagementBusy ||
+        engagementLock.current
+      ) {
+        return;
+      }
+
+      const session = useAuthStore.getState();
+
+      if (
+        session.status !== 'authenticated' ||
+        session.isLoading ||
+        session.user?.id === undefined ||
+        session.user.id !== user?.id
+      ) {
+        return;
+      }
+
+      const sessionUserId = session.user.id;
+
+      engagementLock.current = true;
+
+      setSaveFeedback(null);
+
+      resetSave();
+
+      try {
+        await toggleSave(post);
+
+        const currentSession =
+          useAuthStore.getState();
+
+        if (
+          currentSession.status ===
+            'authenticated' &&
+          currentSession.user?.id ===
+            sessionUserId
+        ) {
+          // Use neutral confirmation because the
+          // mutation determines its target state
+          // from the latest cached post.
+
+          setSaveFeedback(
+            'Your saved posts have been updated.'
+          );
+        }
+      } catch {
+        // The save hook restores the previous
+        // bookmark state and exposes the error.
+
+        setSaveFeedback(null);
+      } finally {
+        engagementLock.current = false;
+      }
+    },
+    [
+      isEngagementBusy,
+      toggleSave,
+      resetSave,
+      user?.id,
+    ]
+  );
+
+  // ==================================================
+  // COMMENTS
+  // ==================================================
+
   const handleComment = useCallback(
     (post: FeedPost) => {
+      if (engagementLock.current) {
+        return;
+      }
+
       setSelectedPost(post);
     },
     []
   );
 
-  // Close the discussion and release
-  // the selected post.
   const closeComments = useCallback(() => {
     setSelectedPost(null);
   }, []);
+
+  // ==================================================
+  // SHARE POST
+  // ==================================================
 
   const handleShare = useCallback(
     async (post: FeedPost) => {
@@ -287,8 +438,24 @@ export default function HomeScreen() {
     []
   );
 
+  // ==================================================
+  // POST OPTIONS
+  // ==================================================
+
   const handleOptions = useCallback(
     (post: FeedPost) => {
+      if (
+        isEngagementBusy ||
+        engagementLock.current
+      ) {
+        Alert.alert(
+          'Please wait',
+          'Your previous update is still processing.'
+        );
+
+        return;
+      }
+
       Alert.alert(
         'Post options',
         'Choose an action',
@@ -299,10 +466,7 @@ export default function HomeScreen() {
               : 'Save post',
 
             onPress: () => {
-              Alert.alert(
-                'Saved posts',
-                'Saved post functionality is coming soon.'
-              );
+              void handleSave(post);
             },
           },
           {
@@ -318,8 +482,16 @@ export default function HomeScreen() {
         ]
       );
     },
-    [handleShare]
+    [
+      isEngagementBusy,
+      handleSave,
+      handleShare,
+    ]
   );
+
+  // ==================================================
+  // FEED ITEM RENDERER
+  // ==================================================
 
   const renderPost =
     useCallback<ListRenderItem<FeedPost>>(
@@ -330,7 +502,9 @@ export default function HomeScreen() {
             isReacting &&
             pendingPostId === item.id
           }
-          reactionDisabled={isReacting}
+          reactionDisabled={
+            isEngagementBusy
+          }
           onAuthorPress={handleAuthorPress}
           onOptionsPress={handleOptions}
           onLike={(post) => {
@@ -344,6 +518,7 @@ export default function HomeScreen() {
       ),
       [
         isReacting,
+        isEngagementBusy,
         pendingPostId,
         handleAuthorPress,
         handleOptions,
@@ -352,6 +527,10 @@ export default function HomeScreen() {
         handleShare,
       ]
     );
+
+  // ==================================================
+  // HOME SCREEN
+  // ==================================================
 
   return (
     <SafeAreaView
@@ -368,6 +547,8 @@ export default function HomeScreen() {
         onSearch={handleSearch}
         onMessages={handleMessages}
       />
+
+      {/* REACTION ERROR */}
 
       {reactionError && !isReacting ? (
         <View
@@ -400,6 +581,102 @@ export default function HomeScreen() {
         </View>
       ) : null}
 
+      {/* BOOKMARK PROCESSING */}
+
+      {isSaving ? (
+        <View
+          accessibilityLiveRegion="polite"
+          style={styles.saveProgressBanner}
+        >
+          <ActivityIndicator
+            size="small"
+            color={Palette.primary}
+          />
+
+          <Text style={styles.saveProgressText}>
+            Updating your saved posts...
+          </Text>
+        </View>
+      ) : null}
+
+      {/* BOOKMARK ERROR */}
+
+      {saveError && !isSaving ? (
+        <View
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+          style={styles.reactionErrorBanner}
+        >
+          <AlertCircle
+            size={20}
+            color={Palette.error}
+          />
+
+          <Text
+            style={styles.reactionErrorText}
+          >
+            {saveError}
+          </Text>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Dismiss bookmark error"
+            onPress={resetSave}
+            style={styles.dismissButton}
+          >
+            <X
+              size={19}
+              color="#991B1B"
+            />
+          </Pressable>
+        </View>
+      ) : null}
+
+      {/* BOOKMARK SUCCESS */}
+
+      {saveFeedback &&
+      !isSaving &&
+      !saveError ? (
+        <View
+          accessibilityLiveRegion="polite"
+          style={styles.saveSuccessBanner}
+        >
+          <View style={styles.saveSuccessIcon}>
+            <Bookmark
+              size={20}
+              color={Palette.primary}
+              fill={Palette.primaryLight}
+            />
+          </View>
+
+          <View style={styles.saveSuccessContent}>
+            <Text style={styles.saveSuccessTitle}>
+              Collection updated
+            </Text>
+
+            <Text style={styles.saveSuccessText}>
+              {saveFeedback}
+            </Text>
+          </View>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Dismiss bookmark confirmation"
+            onPress={() =>
+              setSaveFeedback(null)
+            }
+            style={styles.dismissButton}
+          >
+            <X
+              size={19}
+              color={Palette.primary}
+            />
+          </Pressable>
+        </View>
+      ) : null}
+
+      {/* COMMUNITY FEED */}
+
       <FlatList
         style={styles.feed}
         contentContainerStyle={
@@ -416,13 +693,19 @@ export default function HomeScreen() {
         windowSize={7}
         refreshing={isRefreshing}
         onRefresh={() => {
-          if (!isReacting) {
+          if (
+            !isEngagementBusy &&
+            !engagementLock.current
+          ) {
+            setSaveFeedback(null);
+
             void refresh();
           }
         }}
         onEndReached={() => {
           if (
-            !isReacting &&
+            !isEngagementBusy &&
+            !engagementLock.current &&
             !isFetchNextPageError
           ) {
             void loadMore();
@@ -502,12 +785,17 @@ export default function HomeScreen() {
 
               <Pressable
                 accessibilityRole="button"
+                disabled={isEngagementBusy}
                 onPress={() => {
-                  void refresh();
+                  if (!engagementLock.current) {
+                    void refresh();
+                  }
                 }}
                 style={({ pressed }) => [
                   styles.retryButton,
                   pressed && styles.pressed,
+                  isEngagementBusy &&
+                    styles.disabled,
                 ]}
               >
                 <RefreshCw
@@ -579,14 +867,17 @@ export default function HomeScreen() {
 
               <Pressable
                 accessibilityRole="button"
-                disabled={isReacting}
+                disabled={isEngagementBusy}
                 onPress={() => {
-                  void loadMore();
+                  if (!engagementLock.current) {
+                    void loadMore();
+                  }
                 }}
                 style={({ pressed }) => [
                   styles.retryButton,
                   pressed && styles.pressed,
-                  isReacting && styles.disabled,
+                  isEngagementBusy &&
+                    styles.disabled,
                 ]}
               >
                 <RefreshCw
@@ -621,6 +912,8 @@ export default function HomeScreen() {
         }
       />
 
+      {/* CREATE POST MODAL */}
+
       <CreatePostModal
         visible={composerVisible}
         name={displayName}
@@ -633,6 +926,8 @@ export default function HomeScreen() {
         onClearError={resetPublish}
       />
 
+      {/* COMMENTS MODAL */}
+
       <CommentsModal
         visible={activeCommentsPost !== null}
         post={activeCommentsPost}
@@ -641,6 +936,10 @@ export default function HomeScreen() {
     </SafeAreaView>
   );
 }
+
+// ==================================================
+// STYLES
+// ==================================================
 
 const styles = StyleSheet.create({
   container: {
@@ -728,6 +1027,68 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
 
+  // BOOKMARK PROGRESS
+
+  saveProgressBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 18,
+    paddingVertical: 13,
+    backgroundColor: '#F0FDF4',
+    borderBottomWidth: 1,
+    borderBottomColor: '#BBF7D0',
+  },
+
+  saveProgressText: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '600',
+    color: Palette.primaryDark,
+  },
+
+  // BOOKMARK SUCCESS
+
+  saveSuccessBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    gap: 12,
+    backgroundColor: '#F0FDF4',
+    borderBottomWidth: 1,
+    borderBottomColor: '#BBF7D0',
+  },
+
+  saveSuccessIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: Palette.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  saveSuccessContent: {
+    flex: 1,
+    minWidth: 0,
+    gap: 4,
+  },
+
+  saveSuccessTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: Palette.primaryDark,
+  },
+
+  saveSuccessText: {
+    fontSize: 12,
+    lineHeight: 18,
+    color: '#166534',
+  },
+
+  // EMPTY AND ERROR STATES
+
   emptyState: {
     paddingHorizontal: 36,
     paddingVertical: 48,
@@ -794,6 +1155,8 @@ const styles = StyleSheet.create({
   disabled: {
     opacity: 0.5,
   },
+
+  // FEED FOOTER
 
   footer: {
     paddingHorizontal: 24,
