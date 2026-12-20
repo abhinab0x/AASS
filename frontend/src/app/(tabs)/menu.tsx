@@ -1,4 +1,3 @@
-
 import {
   useCallback,
   useState,
@@ -13,11 +12,16 @@ import {
   View,
 } from 'react-native';
 
+
 import { StatusBar } from 'expo-status-bar';
+
+// PEST DETECTION NAVIGATION
+import { router } from 'expo-router';
 
 import {
   SafeAreaView,
 } from 'react-native-safe-area-context';
+
 
 import {
   CircleUserRound,
@@ -31,6 +35,7 @@ import {
   Radio,
   CloudSun,
   Leaf,
+  Bug, // PEST DETECTION ICON
   type LucideIcon,
 } from 'lucide-react-native';
 
@@ -437,6 +442,52 @@ export default function MenuScreen() {
                   </View>
                 );
               })}
+
+              {/* ====================================== */}
+              {/* PEST DETECTION CARD - START            */}
+              {/* ====================================== */}
+
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Pest Detection"
+                onPress={() => router.push('/pest-detection')}
+                style={({ pressed }) => [
+                  styles.toolCard,
+                  {
+                    marginRight: 'auto',
+                    backgroundColor: '#F0FDF4',
+                    borderColor: '#86C49B',
+                    opacity: pressed ? 0.7 : 1,
+                  },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.toolIcon,
+                    {
+                      backgroundColor: '#DCFCE7',
+                    },
+                  ]}
+                >
+                  <Bug
+                    size={23}
+                    color="#166534"
+                  />
+                </View>
+
+                <Text style={styles.toolTitle}>
+                  Pest Detection
+                </Text>
+
+                <Text style={styles.toolStatus}>
+                  Identify pests using AI
+                </Text>
+              </Pressable>
+
+              {/* ====================================== */}
+              {/* PEST DETECTION CARD - END              */}
+              {/* ====================================== */}
+
             </View>
           </View>
 
