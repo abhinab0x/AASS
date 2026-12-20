@@ -52,6 +52,7 @@ INSTALLED_APPS = [
     'rest_framework_simplejwt.token_blacklist',
     'corsheaders',
     "feed.apps.FeedConfig",
+    'pest_detection',
 ]
 
 MIDDLEWARE = [
@@ -183,3 +184,9 @@ CORS_ALLOWED_ORIGINS = [
     "http://localhost:19006",
     "http://127.0.0.1:19006",
 ]
+PEST_MODEL_PATH = (
+    BASE_DIR.parent
+    / "trained models"
+    / "pest-detection"
+    / "best .pt"
+)

@@ -40,4 +40,10 @@ urlpatterns = [
         TokenRefreshView.as_view(),
         name="token_refresh",
     ),
+
+    #pest detection
+    path(
+    "api/pest/",
+    include("pest_detection.urls"),
+),
 ]
