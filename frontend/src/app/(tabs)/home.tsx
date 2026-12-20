@@ -1,5 +1,5 @@
 
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 
 import {
   ActivityIndicator,
@@ -14,10 +14,7 @@ import {
 } from 'react-native';
 
 import { StatusBar } from 'expo-status-bar';
-
-import {
-  SafeAreaView,
-} from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   Sprout,
@@ -31,24 +28,24 @@ import FeedComposer from '@/components/feed/FeedComposer';
 import PostCard from '@/components/feed/PostCard';
 import FeedSkeleton from '@/components/feed/FeedSkeleton';
 
+import CreatePostModal, {
+  type PostDraft,
+} from '@/components/feed/CreatePostModal';
+
 import { Palette } from '@/constants/design';
 
 import { useAuthStore } from '@/stores/auth.store';
 
 import { useRealFeed } from '@/features/feed/useRealFeed';
+import { useCreatePost } from '@/features/feed/useCreatePost';
 
-import type { FeedPost } from '@/types/feed';
-
-
-// ==========================================
-// HOME SCREEN
-// ==========================================
+import type {
+  FeedPost,
+  PostCategory,
+} from '@/types/feed';
 
 export default function HomeScreen() {
-
-  const user = useAuthStore(
-    (state) => state.user
-  );
+  const user = useAuthStore((state) => state.user);
 
   const {
     posts,
@@ -64,171 +61,163 @@ export default function HomeScreen() {
     loadMore,
   } = useRealFeed();
 
+  const {
+    publishPost,
+    isPublishing,
+    error: publishError,
+    reset: resetPublish,
+  } = useCreatePost();
+
+  const [composerVisible, setComposerVisible] =
+    useState(false);
+
+  const [initialCategory, setInitialCategory] =
+    useState<PostCategory>('general');
+
   const displayName =
-    [
-      user?.first_name,
-      user?.last_name,
-    ]
+    [user?.first_name, user?.last_name]
       .filter(Boolean)
       .join(' ')
       .trim() ||
     user?.username ||
     'Farmer';
 
+  const openComposer = useCallback(
+    (category: PostCategory = 'general') => {
+      resetPublish();
+      setInitialCategory(category);
+      setComposerVisible(true);
+    },
+    [resetPublish]
+  );
 
-  // ========================================
-  // HEADER ACTIONS
-  // ========================================
+  const closeComposer = useCallback(() => {
+    setComposerVisible(false);
+    resetPublish();
+  }, [resetPublish]);
 
-  function handleSearch() {
+  const handlePublish = useCallback(
+    async (draft: PostDraft) => {
+      await publishPost(draft);
+
+      setComposerVisible(false);
+
+      resetPublish();
+    },
+    [publishPost, resetPublish]
+  );
+
+  const handleSearch = useCallback(() => {
     Alert.alert(
       'Search',
       'Community search is coming soon.'
     );
-  }
+  }, []);
 
-  function handleMessages() {
+  const handleMessages = useCallback(() => {
     Alert.alert(
       'Messages',
-      'Private messaging is coming soon.'
+      'Direct messaging is coming soon.'
     );
-  }
+  }, []);
 
+  const handleCompose = useCallback(() => {
+    openComposer('general');
+  }, [openComposer]);
 
-  // ========================================
-  // COMPOSER ACTIONS
-  // ========================================
-
-  function handleCompose() {
+  const handlePhoto = useCallback(() => {
     Alert.alert(
-      'Create post',
-      'Post creation will be available soon.'
+      'Photo posts',
+      'Photo uploads will be available in a future update.',
+      [
+        {
+          text: 'Cancel',
+          style: 'cancel',
+        },
+        {
+          text: 'Write a post',
+          onPress: () => openComposer('general'),
+        },
+      ]
     );
-  }
+  }, [openComposer]);
 
-  function handlePhoto() {
-    Alert.alert(
-      'Add photo',
-      'Photo uploads will be available soon.'
-    );
-  }
+  const handleFarmUpdate = useCallback(() => {
+    openComposer('farm_update');
+  }, [openComposer]);
 
-  function handleFarmUpdate() {
-    Alert.alert(
-      'Farm update',
-      'Share your farming progress in the upcoming post composer.'
-    );
-  }
-
-  function handleQuestion() {
-    Alert.alert(
-      'Ask an expert',
-      'Agricultural questions will be supported in the upcoming post composer.'
-    );
-  }
-
-
-  // ========================================
-  // AUTHOR PROFILE
-  // ========================================
+  const handleQuestion = useCallback(() => {
+    openComposer('question');
+  }, [openComposer]);
 
   const handleAuthorPress = useCallback(
     (post: FeedPost) => {
-
       const role =
         post.author.role.charAt(0).toUpperCase() +
         post.author.role.slice(1);
 
+      const details = [
+        `Role: ${role}`,
+        post.author.location,
+        `@${post.author.username}`,
+      ]
+        .filter(Boolean)
+        .join('\n');
+
       Alert.alert(
         post.author.displayName,
-        [
-          `Role: ${role}`,
-          post.author.location,
-          `@${post.author.username}`,
-        ]
-          .filter(Boolean)
-          .join('\n')
+        details
       );
-
     },
     []
   );
-
-
-  // ========================================
-  // LIKE ACTION
-  // ========================================
 
   const handleLike = useCallback(
     (_post: FeedPost) => {
-
       Alert.alert(
-        'Like post',
-        'Real post reactions will be enabled soon.'
+        'Reactions',
+        'Real post reactions are coming soon.'
       );
-
     },
     []
   );
 
-
-  // ========================================
-  // COMMENT ACTION
-  // ========================================
-
   const handleComment = useCallback(
     (post: FeedPost) => {
-
       const count =
         post.engagement.commentsCount;
 
       Alert.alert(
         'Comments',
-        `${count} ${count === 1 ? 'comment' : 'comments'}.\n\nThe comment screen is coming soon.`
+        `${count} ${
+          count === 1 ? 'comment' : 'comments'
+        }\n\nThe comments screen is coming soon.`
       );
-
     },
     []
   );
 
-
-  // ========================================
-  // NATIVE SHARE
-  // ========================================
-
   const handleShare = useCallback(
     async (post: FeedPost) => {
-
       try {
-
         await Share.share({
           message:
             `${post.author.displayName}\n\n` +
             `${post.content}\n\n` +
             'Shared from AgroSense 🌱',
         });
-
       } catch {
-
         Alert.alert(
           'Unable to share',
           'Please try again.'
         );
-
       }
-
     },
     []
   );
 
-
-  // ========================================
-  // POST OPTIONS
-  // ========================================
-
   const handleOptions = useCallback(
     (post: FeedPost) => {
-
       Alert.alert(
         'Post options',
         'Choose an action',
@@ -237,71 +226,55 @@ export default function HomeScreen() {
             text: post.engagement.isSaved
               ? 'Unsave post'
               : 'Save post',
-
-            onPress: () => {
+            onPress: () =>
               Alert.alert(
                 'Saved posts',
-                'Bookmark management will be enabled soon.'
-              );
-            },
+                'This feature is coming soon.'
+              ),
           },
-
           {
             text: 'Share post',
-
             onPress: () => {
               void handleShare(post);
             },
           },
-
           {
             text: 'Cancel',
             style: 'cancel',
           },
         ]
       );
-
     },
     [handleShare]
   );
 
-
-  // ========================================
-  // RENDER FEED ITEM
-  // ========================================
-
-  const renderPost: ListRenderItem<FeedPost> =
-    useCallback(
-      ({ item }) => (
-        <PostCard
-          post={item}
-          onAuthorPress={handleAuthorPress}
-          onOptionsPress={handleOptions}
-          onLike={handleLike}
-          onComment={handleComment}
-          onShare={handleShare}
-        />
-      ),
-      [
-        handleAuthorPress,
-        handleOptions,
-        handleLike,
-        handleComment,
-        handleShare,
-      ]
-    );
-
-
-  // ========================================
-  // SCREEN UI
-  // ========================================
+  const renderPost = useCallback<
+    ListRenderItem<FeedPost>
+  >(
+    ({ item }) => (
+      <PostCard
+        post={item}
+        onAuthorPress={handleAuthorPress}
+        onOptionsPress={handleOptions}
+        onLike={handleLike}
+        onComment={handleComment}
+        onShare={handleShare}
+      />
+    ),
+    [
+      handleAuthorPress,
+      handleOptions,
+      handleLike,
+      handleComment,
+      handleShare,
+    ]
+  );
 
   return (
     <SafeAreaView
-      edges={['top', 'left', 'right']}
       style={styles.container}
+      edges={['top', 'left', 'right']}
     >
-
       <StatusBar style="light" />
 
       <SocialHeader
@@ -319,28 +292,21 @@ export default function HomeScreen() {
         initialNumToRender={5}
         maxToRenderPerBatch={5}
         windowSize={7}
-
         refreshing={isRefreshing}
-
         onRefresh={() => {
           void refresh();
         }}
-
         onEndReached={() => {
           if (!isFetchNextPageError) {
             void loadMore();
           }
         }}
-
         onEndReachedThreshold={0.4}
-
         ItemSeparatorComponent={() => (
           <View style={styles.separator} />
         )}
-
         ListHeaderComponent={
           <View>
-
             <FeedComposer
               name={displayName}
               role={user?.role || 'farmer'}
@@ -351,7 +317,6 @@ export default function HomeScreen() {
             />
 
             <View style={styles.feedHeading}>
-
               <Text style={styles.feedTitle}>
                 COMMUNITY FEED
               </Text>
@@ -361,49 +326,40 @@ export default function HomeScreen() {
                   ? 'Loading...'
                   : isError && posts.length === 0
                     ? 'Unavailable'
-                    : `${totalCount} ${totalCount === 1 ? 'post' : 'posts'}`}
+                    : `${totalCount} ${
+                        totalCount === 1
+                          ? 'post'
+                          : 'posts'
+                      }`}
               </Text>
-
             </View>
 
             {isRefetchError &&
-              posts.length > 0 && (
+            posts.length > 0 ? (
+              <View style={styles.warningBanner}>
+                <WifiOff
+                  size={18}
+                  color="#92400E"
+                />
 
-                <View style={styles.warningBanner}>
-
-                  <WifiOff
-                    size={18}
-                    color="#92400E"
-                  />
-
-                  <Text style={styles.warningText}>
-                    Showing previously loaded posts.
-                    Pull down to try again.
-                  </Text>
-
-                </View>
-
-              )}
-
+                <Text style={styles.warningText}>
+                  Showing previously loaded posts.
+                  Pull down to try again.
+                </Text>
+              </View>
+            ) : null}
           </View>
         }
-
         ListEmptyComponent={
           isLoading ? (
-
             <FeedSkeleton />
-
           ) : isError ? (
-
             <View style={styles.emptyState}>
-
               <View style={styles.errorIcon}>
-
                 <WifiOff
                   size={34}
                   color={Palette.textSecondary}
                 />
-
               </View>
 
               <Text style={styles.emptyTitle}>
@@ -417,15 +373,14 @@ export default function HomeScreen() {
 
               <Pressable
                 accessibilityRole="button"
+                onPress={() => {
+                  void refresh();
+                }}
                 style={({ pressed }) => [
                   styles.retryButton,
                   pressed && styles.pressed,
                 ]}
-                onPress={() => {
-                  void refresh();
-                }}
               >
-
                 <RefreshCw
                   size={18}
                   color={Palette.white}
@@ -434,22 +389,15 @@ export default function HomeScreen() {
                 <Text style={styles.retryText}>
                   Try again
                 </Text>
-
               </Pressable>
-
             </View>
-
           ) : (
-
             <View style={styles.emptyState}>
-
               <View style={styles.emptyIcon}>
-
                 <Sprout
                   size={36}
                   color={Palette.primary}
                 />
-
               </View>
 
               <Text style={styles.emptyTitle}>
@@ -458,20 +406,33 @@ export default function HomeScreen() {
 
               <Text style={styles.emptyText}>
                 Community posts will appear here.
-                Every great community starts
-                with a seed.
+                Every great community starts with
+                a seed.
               </Text>
 
-            </View>
+              <Pressable
+                accessibilityRole="button"
+                onPress={handleCompose}
+                style={({ pressed }) => [
+                  styles.retryButton,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Sprout
+                  size={18}
+                  color={Palette.white}
+                />
 
+                <Text style={styles.retryText}>
+                  Create the first post
+                </Text>
+              </Pressable>
+            </View>
           )
         }
-
         ListFooterComponent={
           isFetchingNextPage ? (
-
             <View style={styles.footer}>
-
               <ActivityIndicator
                 size="small"
                 color={Palette.primary}
@@ -480,28 +441,23 @@ export default function HomeScreen() {
               <Text style={styles.footerText}>
                 Loading more posts...
               </Text>
-
             </View>
-
           ) : isFetchNextPageError ? (
-
             <View style={styles.footer}>
-
               <Text style={styles.footerText}>
                 Unable to load more posts.
               </Text>
 
               <Pressable
                 accessibilityRole="button"
+                onPress={() => {
+                  void loadMore();
+                }}
                 style={({ pressed }) => [
                   styles.retryButton,
                   pressed && styles.pressed,
                 ]}
-                onPress={() => {
-                  void loadMore();
-                }}
               >
-
                 <RefreshCw
                   size={16}
                   color={Palette.white}
@@ -510,22 +466,16 @@ export default function HomeScreen() {
                 <Text style={styles.retryText}>
                   Retry
                 </Text>
-
               </Pressable>
-
             </View>
-
-          ) : posts.length > 0 && !hasNextPage ? (
-
+          ) : posts.length > 0 &&
+            !hasNextPage ? (
             <View style={styles.footer}>
-
               <View style={styles.footerIcon}>
-
                 <CheckCircle2
                   size={28}
                   color={Palette.primary}
                 />
-
               </View>
 
               <Text style={styles.footerTitle}>
@@ -535,24 +485,27 @@ export default function HomeScreen() {
               <Text style={styles.footerText}>
                 Great things grow together.
               </Text>
-
             </View>
-
           ) : undefined
         }
       />
 
+      <CreatePostModal
+        visible={composerVisible}
+        name={displayName}
+        role={user?.role || 'farmer'}
+        initialCategory={initialCategory}
+        isPublishing={isPublishing}
+        error={publishError}
+        onClose={closeComposer}
+        onPublish={handlePublish}
+        onClearError={resetPublish}
+      />
     </SafeAreaView>
   );
 }
 
-
-// ==========================================
-// STYLES
-// ==========================================
-
 const styles = StyleSheet.create({
-
   container: {
     flex: 1,
     backgroundColor: '#123D29',
@@ -571,11 +524,6 @@ const styles = StyleSheet.create({
     height: 8,
     backgroundColor: Palette.background,
   },
-
-
-  // ========================================
-  // FEED HEADING
-  // ========================================
 
   feedHeading: {
     flexDirection: 'row',
@@ -599,11 +547,6 @@ const styles = StyleSheet.create({
     color: Palette.primary,
   },
 
-
-  // ========================================
-  // NETWORK WARNING
-  // ========================================
-
   warningBanner: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -621,11 +564,6 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     color: '#92400E',
   },
-
-
-  // ========================================
-  // EMPTY AND ERROR STATES
-  // ========================================
 
   emptyState: {
     paddingHorizontal: 36,
@@ -668,11 +606,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
 
-
-  // ========================================
-  // RETRY BUTTON
-  // ========================================
-
   retryButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -694,11 +627,6 @@ const styles = StyleSheet.create({
   pressed: {
     opacity: 0.8,
   },
-
-
-  // ========================================
-  // FEED FOOTER
-  // ========================================
 
   footer: {
     paddingHorizontal: 24,
@@ -728,5 +656,4 @@ const styles = StyleSheet.create({
     color: Palette.textSecondary,
     textAlign: 'center',
   },
-
 });
