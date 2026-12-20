@@ -32,9 +32,11 @@ import {
 } from 'lucide-react-native';
 
 import SocialHeader from '@/components/layout/SocialHeader';
+
 import FeedComposer from '@/components/feed/FeedComposer';
 import PostCard from '@/components/feed/PostCard';
 import FeedSkeleton from '@/components/feed/FeedSkeleton';
+import CommentsModal from '@/components/feed/CommentsModal';
 
 import CreatePostModal, {
   type PostDraft,
@@ -44,9 +46,17 @@ import { Palette } from '@/constants/design';
 
 import { useAuthStore } from '@/stores/auth.store';
 
-import { useRealFeed } from '@/features/feed/useRealFeed';
-import { useCreatePost } from '@/features/feed/useCreatePost';
-import { usePostReaction } from '@/features/feed/usePostReaction';
+import {
+  useRealFeed,
+} from '@/features/feed/useRealFeed';
+
+import {
+  useCreatePost,
+} from '@/features/feed/useCreatePost';
+
+import {
+  usePostReaction,
+} from '@/features/feed/usePostReaction';
 
 import type {
   FeedPost,
@@ -87,14 +97,36 @@ export default function HomeScreen() {
     reset: resetReaction,
   } = usePostReaction();
 
-  const [composerVisible, setComposerVisible] =
-    useState(false);
+  const [
+    composerVisible,
+    setComposerVisible,
+  ] = useState(false);
 
-  const [initialCategory, setInitialCategory] =
-    useState<PostCategory>('general');
+  const [
+    initialCategory,
+    setInitialCategory,
+  ] = useState<PostCategory>('general');
+
+  // Store the selected discussion.
+  const [
+    selectedPost,
+    setSelectedPost,
+  ] = useState<FeedPost | null>(null);
+
+  // Prefer the latest cached version of the post
+  // while the comments interface is open.
+  const activeCommentsPost =
+    selectedPost
+      ? posts.find(
+          (post) => post.id === selectedPost.id
+        ) ?? selectedPost
+      : null;
 
   const displayName =
-    [user?.first_name, user?.last_name]
+    [
+      user?.first_name,
+      user?.last_name,
+    ]
       .filter(Boolean)
       .join(' ')
       .trim() ||
@@ -102,27 +134,39 @@ export default function HomeScreen() {
     'Farmer';
 
   const openComposer = useCallback(
-    (category: PostCategory = 'general') => {
+    (
+      category: PostCategory = 'general'
+    ) => {
       resetPublish();
+
       setInitialCategory(category);
+
       setComposerVisible(true);
     },
     [resetPublish]
   );
 
-  const closeComposer = useCallback(() => {
-    setComposerVisible(false);
-    resetPublish();
-  }, [resetPublish]);
+  const closeComposer = useCallback(
+    () => {
+      setComposerVisible(false);
+
+      resetPublish();
+    },
+    [resetPublish]
+  );
 
   const handlePublish = useCallback(
     async (draft: PostDraft) => {
       await publishPost(draft);
 
       setComposerVisible(false);
+
       resetPublish();
     },
-    [publishPost, resetPublish]
+    [
+      publishPost,
+      resetPublish,
+    ]
   );
 
   const handleSearch = useCallback(() => {
@@ -135,7 +179,7 @@ export default function HomeScreen() {
   const handleMessages = useCallback(() => {
     Alert.alert(
       'Messages',
-      'Direct messaging is coming soon.'
+      'Private messaging is coming soon.'
     );
   }, []);
 
@@ -145,8 +189,8 @@ export default function HomeScreen() {
 
   const handlePhoto = useCallback(() => {
     Alert.alert(
-      'Photo posts',
-      'Photo uploads will be available in a future update.',
+      'Share a photo',
+      'Photo uploads will be available in an upcoming update.',
       [
         {
           text: 'Cancel',
@@ -171,21 +215,21 @@ export default function HomeScreen() {
 
   const handleAuthorPress = useCallback(
     (post: FeedPost) => {
-      const role =
-        post.author.role.charAt(0).toUpperCase() +
-        post.author.role.slice(1);
+      const { author } = post;
 
-      const details = [
-        `Role: ${role}`,
-        post.author.location,
-        `@${post.author.username}`,
-      ]
-        .filter(Boolean)
-        .join('\n');
+      const role =
+        author.role.charAt(0).toUpperCase() +
+        author.role.slice(1);
 
       Alert.alert(
-        post.author.displayName,
-        details
+        author.displayName,
+        [
+          `Role: ${role}`,
+          author.location,
+          `@${author.username}`,
+        ]
+          .filter(Boolean)
+          .join('\n')
       );
     },
     []
@@ -200,27 +244,29 @@ export default function HomeScreen() {
       try {
         await toggleReaction(post);
       } catch {
-        // The mutation hook restores the cached
-        // reaction and exposes the error message.
+        // The reaction hook restores the
+        // previous state and exposes the error.
       }
     },
-    [isReacting, toggleReaction]
+    [
+      isReacting,
+      toggleReaction,
+    ]
   );
 
+  // Open the real discussion interface.
   const handleComment = useCallback(
     (post: FeedPost) => {
-      const count =
-        post.engagement.commentsCount;
-
-      Alert.alert(
-        'Comments',
-        `${count} ${
-          count === 1 ? 'comment' : 'comments'
-        }\n\nThe comments screen is coming soon.`
-      );
+      setSelectedPost(post);
     },
     []
   );
+
+  // Close the discussion and release
+  // the selected post.
+  const closeComments = useCallback(() => {
+    setSelectedPost(null);
+  }, []);
 
   const handleShare = useCallback(
     async (post: FeedPost) => {
@@ -252,14 +298,15 @@ export default function HomeScreen() {
               ? 'Unsave post'
               : 'Save post',
 
-            onPress: () =>
+            onPress: () => {
               Alert.alert(
                 'Saved posts',
-                'This feature is coming soon.'
-              ),
+                'Saved post functionality is coming soon.'
+              );
+            },
           },
           {
-            text: 'Share post',
+            text: 'Share',
             onPress: () => {
               void handleShare(post);
             },
@@ -274,41 +321,46 @@ export default function HomeScreen() {
     [handleShare]
   );
 
-  const renderPost = useCallback<
-    ListRenderItem<FeedPost>
-  >(
-    ({ item }) => (
-      <PostCard
-        post={item}
-        isReacting={
-          isReacting &&
-          pendingPostId === item.id
-        }
-        reactionDisabled={isReacting}
-        onAuthorPress={handleAuthorPress}
-        onOptionsPress={handleOptions}
-        onLike={(post) => {
-          void handleLike(post);
-        }}
-        onComment={handleComment}
-        onShare={handleShare}
-      />
-    ),
-    [
-      isReacting,
-      pendingPostId,
-      handleAuthorPress,
-      handleOptions,
-      handleLike,
-      handleComment,
-      handleShare,
-    ]
-  );
+  const renderPost =
+    useCallback<ListRenderItem<FeedPost>>(
+      ({ item }) => (
+        <PostCard
+          post={item}
+          isReacting={
+            isReacting &&
+            pendingPostId === item.id
+          }
+          reactionDisabled={isReacting}
+          onAuthorPress={handleAuthorPress}
+          onOptionsPress={handleOptions}
+          onLike={(post) => {
+            void handleLike(post);
+          }}
+          onComment={handleComment}
+          onShare={(post) => {
+            void handleShare(post);
+          }}
+        />
+      ),
+      [
+        isReacting,
+        pendingPostId,
+        handleAuthorPress,
+        handleOptions,
+        handleLike,
+        handleComment,
+        handleShare,
+      ]
+    );
 
   return (
     <SafeAreaView
       style={styles.container}
-      edges={['top', 'left', 'right']}
+      edges={[
+        'top',
+        'left',
+        'right',
+      ]}
     >
       <StatusBar style="light" />
 
@@ -328,7 +380,9 @@ export default function HomeScreen() {
             color={Palette.error}
           />
 
-          <Text style={styles.reactionErrorText}>
+          <Text
+            style={styles.reactionErrorText}
+          >
             {reactionError}
           </Text>
 
@@ -348,10 +402,14 @@ export default function HomeScreen() {
 
       <FlatList
         style={styles.feed}
-        contentContainerStyle={styles.feedContent}
+        contentContainerStyle={
+          styles.feedContent
+        }
         data={posts}
+        keyExtractor={(item) =>
+          String(item.id)
+        }
         renderItem={renderPost}
-        keyExtractor={(item) => String(item.id)}
         showsVerticalScrollIndicator={false}
         initialNumToRender={5}
         maxToRenderPerBatch={5}
@@ -393,13 +451,14 @@ export default function HomeScreen() {
               <Text style={styles.feedCount}>
                 {isLoading
                   ? 'Loading...'
-                  : isError && posts.length === 0
-                    ? 'Unavailable'
-                    : `${totalCount} ${
-                        totalCount === 1
-                          ? 'post'
-                          : 'posts'
-                      }`}
+                  : isError &&
+                    posts.length === 0
+                  ? 'Unavailable'
+                  : `${totalCount} ${
+                      totalCount === 1
+                        ? 'post'
+                        : 'posts'
+                    }`}
               </Text>
             </View>
 
@@ -412,8 +471,8 @@ export default function HomeScreen() {
                 />
 
                 <Text style={styles.warningText}>
-                  Showing previously loaded posts.
-                  Pull down to try again.
+                  Showing previously loaded
+                  posts. Pull down to try again.
                 </Text>
               </View>
             ) : null}
@@ -436,8 +495,9 @@ export default function HomeScreen() {
               </Text>
 
               <Text style={styles.emptyText}>
-                Something went wrong while loading
-                community posts. Please try again.
+                Something went wrong while
+                loading community posts.
+                Please try again.
               </Text>
 
               <Pressable
@@ -474,9 +534,9 @@ export default function HomeScreen() {
               </Text>
 
               <Text style={styles.emptyText}>
-                Community posts will appear here.
-                Every great community starts with
-                a seed.
+                Community posts will appear
+                here. Every great community
+                starts with a seed.
               </Text>
 
               <Pressable
@@ -571,6 +631,12 @@ export default function HomeScreen() {
         onClose={closeComposer}
         onPublish={handlePublish}
         onClearError={resetPublish}
+      />
+
+      <CommentsModal
+        visible={activeCommentsPost !== null}
+        post={activeCommentsPost}
+        onClose={closeComments}
       />
     </SafeAreaView>
   );
