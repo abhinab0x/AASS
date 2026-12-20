@@ -1,24 +1,43 @@
+
 from django.contrib import admin
 from django.urls import path, include
 
 from rest_framework_simplejwt.views import TokenRefreshView
+
 from accounts.views import UsernameLoginView
 
 
 urlpatterns = [
-    path('admin/', admin.site.urls),
 
-    path('api/accounts/', include('accounts.urls')),
-
+    # Django administration
     path(
-        'api/token/',
-        UsernameLoginView.as_view(),
-        name='token_obtain_pair'
+        "admin/",
+        admin.site.urls,
     ),
 
+    # Account management
     path(
-        'api/token/refresh/',
+        "api/accounts/",
+        include("accounts.urls"),
+    ),
+
+    # Social feed
+    path(
+        "api/feed/",
+        include("feed.urls"),
+    ),
+
+    # JWT authentication
+    path(
+        "api/token/",
+        UsernameLoginView.as_view(),
+        name="token_obtain_pair",
+    ),
+
+    # JWT refresh
+    path(
+        "api/token/refresh/",
         TokenRefreshView.as_view(),
-        name='token_refresh'
+        name="token_refresh",
     ),
 ]
