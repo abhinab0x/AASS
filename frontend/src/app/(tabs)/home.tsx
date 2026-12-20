@@ -29,6 +29,7 @@ import {
 import SocialHeader from '@/components/layout/SocialHeader';
 import FeedComposer from '@/components/feed/FeedComposer';
 import PostCard from '@/components/feed/PostCard';
+import FeedSkeleton from '@/components/feed/FeedSkeleton';
 
 import { Palette } from '@/constants/design';
 
@@ -300,6 +301,7 @@ export default function HomeScreen() {
       edges={['top', 'left', 'right']}
       style={styles.container}
     >
+
       <StatusBar style="light" />
 
       <SocialHeader
@@ -317,19 +319,25 @@ export default function HomeScreen() {
         initialNumToRender={5}
         maxToRenderPerBatch={5}
         windowSize={7}
+
         refreshing={isRefreshing}
+
         onRefresh={() => {
           void refresh();
         }}
+
         onEndReached={() => {
           if (!isFetchNextPageError) {
             void loadMore();
           }
         }}
+
         onEndReachedThreshold={0.4}
+
         ItemSeparatorComponent={() => (
           <View style={styles.separator} />
         )}
+
         ListHeaderComponent={
           <View>
 
@@ -343,6 +351,7 @@ export default function HomeScreen() {
             />
 
             <View style={styles.feedHeading}>
+
               <Text style={styles.feedTitle}>
                 COMMUNITY FEED
               </Text>
@@ -354,11 +363,14 @@ export default function HomeScreen() {
                     ? 'Unavailable'
                     : `${totalCount} ${totalCount === 1 ? 'post' : 'posts'}`}
               </Text>
+
             </View>
 
             {isRefetchError &&
               posts.length > 0 && (
+
                 <View style={styles.warningBanner}>
+
                   <WifiOff
                     size={18}
                     color="#92400E"
@@ -368,43 +380,30 @@ export default function HomeScreen() {
                     Showing previously loaded posts.
                     Pull down to try again.
                   </Text>
+
                 </View>
+
               )}
 
           </View>
         }
+
         ListEmptyComponent={
           isLoading ? (
 
-            <View style={styles.emptyState}>
-
-              <View style={styles.emptyIcon}>
-                <ActivityIndicator
-                  size="large"
-                  color={Palette.primary}
-                />
-              </View>
-
-              <Text style={styles.emptyTitle}>
-                Growing your feed
-              </Text>
-
-              <Text style={styles.emptyText}>
-                Connecting you with the farming
-                community.
-              </Text>
-
-            </View>
+            <FeedSkeleton />
 
           ) : isError ? (
 
             <View style={styles.emptyState}>
 
               <View style={styles.errorIcon}>
+
                 <WifiOff
                   size={34}
                   color={Palette.textSecondary}
                 />
+
               </View>
 
               <Text style={styles.emptyTitle}>
@@ -426,6 +425,7 @@ export default function HomeScreen() {
                   void refresh();
                 }}
               >
+
                 <RefreshCw
                   size={18}
                   color={Palette.white}
@@ -434,6 +434,7 @@ export default function HomeScreen() {
                 <Text style={styles.retryText}>
                   Try again
                 </Text>
+
               </Pressable>
 
             </View>
@@ -443,10 +444,12 @@ export default function HomeScreen() {
             <View style={styles.emptyState}>
 
               <View style={styles.emptyIcon}>
+
                 <Sprout
                   size={36}
                   color={Palette.primary}
                 />
+
               </View>
 
               <Text style={styles.emptyTitle}>
@@ -463,10 +466,12 @@ export default function HomeScreen() {
 
           )
         }
+
         ListFooterComponent={
           isFetchingNextPage ? (
 
             <View style={styles.footer}>
+
               <ActivityIndicator
                 size="small"
                 color={Palette.primary}
@@ -475,6 +480,7 @@ export default function HomeScreen() {
               <Text style={styles.footerText}>
                 Loading more posts...
               </Text>
+
             </View>
 
           ) : isFetchNextPageError ? (
@@ -487,11 +493,15 @@ export default function HomeScreen() {
 
               <Pressable
                 accessibilityRole="button"
-                style={styles.retryButton}
+                style={({ pressed }) => [
+                  styles.retryButton,
+                  pressed && styles.pressed,
+                ]}
                 onPress={() => {
                   void loadMore();
                 }}
               >
+
                 <RefreshCw
                   size={16}
                   color={Palette.white}
@@ -500,6 +510,7 @@ export default function HomeScreen() {
                 <Text style={styles.retryText}>
                   Retry
                 </Text>
+
               </Pressable>
 
             </View>
@@ -509,10 +520,12 @@ export default function HomeScreen() {
             <View style={styles.footer}>
 
               <View style={styles.footerIcon}>
+
                 <CheckCircle2
                   size={28}
                   color={Palette.primary}
                 />
+
               </View>
 
               <Text style={styles.footerTitle}>
@@ -560,7 +573,9 @@ const styles = StyleSheet.create({
   },
 
 
+  // ========================================
   // FEED HEADING
+  // ========================================
 
   feedHeading: {
     flexDirection: 'row',
@@ -585,7 +600,9 @@ const styles = StyleSheet.create({
   },
 
 
+  // ========================================
   // NETWORK WARNING
+  // ========================================
 
   warningBanner: {
     flexDirection: 'row',
@@ -606,7 +623,9 @@ const styles = StyleSheet.create({
   },
 
 
-  // EMPTY AND LOADING STATES
+  // ========================================
+  // EMPTY AND ERROR STATES
+  // ========================================
 
   emptyState: {
     paddingHorizontal: 36,
@@ -650,7 +669,9 @@ const styles = StyleSheet.create({
   },
 
 
+  // ========================================
   // RETRY BUTTON
+  // ========================================
 
   retryButton: {
     flexDirection: 'row',
@@ -675,7 +696,9 @@ const styles = StyleSheet.create({
   },
 
 
+  // ========================================
   // FEED FOOTER
+  // ========================================
 
   footer: {
     paddingHorizontal: 24,
