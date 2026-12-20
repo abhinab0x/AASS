@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+.cache/
+models/
+outputs/
+*.wav
+*.mp3
+*.webm
+*.safetensors
+*.gguf
+*.pth
