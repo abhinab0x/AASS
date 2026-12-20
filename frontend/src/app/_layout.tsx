@@ -85,7 +85,17 @@ export default function RootLayout() {
         {/* AUTHENTICATED APPLICATION */}
 
         <Stack.Protected guard={isAuthenticated}>
+
           <Stack.Screen name="(tabs)" />
+
+          <Stack.Screen
+            name="pest-detection"
+            options={{
+              headerShown: true,
+              title: 'Pest Detection',
+            }}
+          />
+
         </Stack.Protected>
 
       </Stack>
