@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 
 import {
@@ -32,33 +33,16 @@ import { formatRelativeTime } from '@/utils/format-time';
 
 import type {
   FeedPost,
-  PostCategory,
   PostMedia,
+  PostCategory,
 } from '@/types/feed';
-
-// ==========================================
-// TYPES
-// ==========================================
-
-interface PostCardProps {
-  post: FeedPost;
-  onAuthorPress: (post: FeedPost) => void;
-  onOptionsPress: (post: FeedPost) => void;
-  onLike: (post: FeedPost) => void;
-  onComment: (post: FeedPost) => void;
-  onShare: (post: FeedPost) => void;
-}
 
 interface CategoryConfig {
   label: string;
   icon: LucideIcon;
+  color: string;
   background: string;
-  foreground: string;
 }
-
-// ==========================================
-// CATEGORY CONFIGURATION
-// ==========================================
 
 const CATEGORY_CONFIG: Record<
   PostCategory,
@@ -67,42 +51,51 @@ const CATEGORY_CONFIG: Record<
   general: {
     label: 'General',
     icon: MessageSquare,
+    color: '#4B5563',
     background: '#F3F4F6',
-    foreground: '#4B5563',
   },
 
   farm_update: {
     label: 'Farm update',
     icon: Sprout,
+    color: '#166534',
     background: '#DCFCE7',
-    foreground: '#166534',
   },
 
   question: {
     label: 'Question',
     icon: CircleHelp,
+    color: '#92400E',
     background: '#FEF3C7',
-    foreground: '#92400E',
   },
 
   expert_advice: {
     label: 'Expert advice',
     icon: GraduationCap,
+    color: '#1D4ED8',
     background: '#DBEAFE',
-    foreground: '#1D4ED8',
   },
 
   market_update: {
     label: 'Market update',
     icon: Store,
+    color: '#7E22CE',
     background: '#F3E8FF',
-    foreground: '#7E22CE',
   },
 };
 
-// ==========================================
-// POST IMAGE
-// ==========================================
+interface PostCardProps {
+  post: FeedPost;
+  isReacting?: boolean;
+  reactionDisabled?: boolean;
+  onAuthorPress: (post: FeedPost) => void;
+  onOptionsPress: (post: FeedPost) => void;
+  onLike: (post: FeedPost) => void;
+  onComment: (post: FeedPost) => void;
+  onShare: (post: FeedPost) => void;
+}
+
+const CONTENT_PREVIEW_LENGTH = 220;
 
 function PostImage({
   media,
@@ -116,10 +109,10 @@ function PostImage({
     media.height &&
     media.width > 0 &&
     media.height > 0
-      ? Math.max(
-          0.8,
-          Math.min(
-            2,
+      ? Math.min(
+          2,
+          Math.max(
+            0.8,
             media.width / media.height
           )
         )
@@ -138,7 +131,7 @@ function PostImage({
           color={Palette.textMuted}
         />
 
-        <Text style={styles.fallbackText}>
+        <Text style={styles.imageFallbackText}>
           Image unavailable
         </Text>
       </View>
@@ -148,33 +141,34 @@ function PostImage({
   return (
     <Image
       source={{ uri: media.url }}
-      accessibilityLabel={media.altText}
       style={[
         styles.postImage,
         { aspectRatio },
       ]}
       resizeMode="cover"
+      accessibilityLabel={
+        media.altText || 'Post image'
+      }
       onError={() => setFailed(true)}
     />
   );
 }
 
-// ==========================================
-// POST CARD
-// ==========================================
-
 export default function PostCard({
   post,
+  isReacting = false,
+  reactionDisabled = false,
   onAuthorPress,
   onOptionsPress,
   onLike,
   onComment,
   onShare,
 }: PostCardProps) {
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] =
+    useState(false);
 
   const category =
-    CATEGORY_CONFIG[post.category] ??
+    CATEGORY_CONFIG[post.category] ||
     CATEGORY_CONFIG.general;
 
   const CategoryIcon = category.icon;
@@ -184,19 +178,27 @@ export default function PostCard({
       ? Globe
       : Users;
 
-  const isLongPost = post.content.length > 220;
-
-  const visibleContent =
-    isLongPost && !expanded
-      ? `${post.content.slice(0, 220).trimEnd()}...`
-      : post.content;
+  const relativeTime = formatRelativeTime(
+    post.createdAt
+  );
 
   const metadata = [
     post.author.location,
-    formatRelativeTime(post.createdAt),
+    relativeTime,
   ]
     .filter(Boolean)
     .join(' · ');
+
+  const isLongPost =
+    post.content.length >
+    CONTENT_PREVIEW_LENGTH;
+
+  const displayedContent =
+    isLongPost && !expanded
+      ? `${post.content
+          .slice(0, CONTENT_PREVIEW_LENGTH)
+          .trimEnd()}...`
+      : post.content;
 
   const {
     likesCount,
@@ -207,10 +209,7 @@ export default function PostCard({
   } = post.engagement;
 
   return (
-    <View style={styles.card}>
-
-      {/* POST HEADER */}
-
+    <View style={styles.container}>
       <View style={styles.header}>
         <Pressable
           accessibilityRole="button"
@@ -218,7 +217,10 @@ export default function PostCard({
             `View ${post.author.displayName}'s profile`
           }
           onPress={() => onAuthorPress(post)}
-          style={styles.author}
+          style={({ pressed }) => [
+            styles.authorButton,
+            pressed && styles.pressed,
+          ]}
         >
           <UserAvatar
             name={post.author.displayName}
@@ -228,32 +230,27 @@ export default function PostCard({
           />
 
           <View style={styles.authorDetails}>
-
-            {/* AUTHOR NAME */}
-
             <View style={styles.nameRow}>
               <Text
-                numberOfLines={1}
                 style={styles.authorName}
+                numberOfLines={1}
               >
                 {post.author.displayName}
               </Text>
 
-              {post.author.isVerified && (
+              {post.author.isVerified ? (
                 <BadgeCheck
                   size={17}
                   color={Palette.primary}
-                  accessibilityLabel="Verified account"
+                  fill={Palette.primaryLight}
                 />
-              )}
+              ) : null}
             </View>
-
-            {/* POST METADATA */}
 
             <View style={styles.metadataRow}>
               <Text
-                numberOfLines={1}
                 style={styles.metadata}
+                numberOfLines={1}
               >
                 {metadata}
               </Text>
@@ -261,28 +258,18 @@ export default function PostCard({
               <VisibilityIcon
                 size={13}
                 color={Palette.textSecondary}
-                accessibilityLabel={
-                  post.visibility === 'public'
-                    ? 'Public post'
-                    : 'Community post'
-                }
               />
             </View>
           </View>
         </Pressable>
 
-        {/* SAVED POST INDICATOR */}
-
-        {isSaved && (
+        {isSaved ? (
           <Bookmark
             size={19}
             color={Palette.primary}
             fill={Palette.primaryLight}
-            accessibilityLabel="Saved post"
           />
-        )}
-
-        {/* POST OPTIONS */}
+        ) : null}
 
         <Pressable
           accessibilityRole="button"
@@ -300,13 +287,8 @@ export default function PostCard({
         </Pressable>
       </View>
 
-      {/* POST CONTENT */}
-
       <View style={styles.body}>
-
-        {/* CATEGORY BADGE */}
-
-        {post.category !== 'general' && (
+        {post.category !== 'general' ? (
           <View
             style={[
               styles.categoryBadge,
@@ -318,54 +300,41 @@ export default function PostCard({
           >
             <CategoryIcon
               size={14}
-              color={category.foreground}
+              color={category.color}
             />
 
             <Text
               style={[
                 styles.categoryText,
-                {
-                  color: category.foreground,
-                },
+                { color: category.color },
               ]}
             >
               {category.label}
             </Text>
           </View>
-        )}
+        ) : null}
 
-        {/* POST TEXT */}
+        <Text style={styles.content}>
+          {displayedContent}
+        </Text>
 
-        {!!post.content && (
-          <Text style={styles.content}>
-            {visibleContent}
-          </Text>
-        )}
-
-        {/* EXPAND / COLLAPSE */}
-
-        {isLongPost && (
+        {isLongPost ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityState={{ expanded }}
-            onPress={() => {
-              setExpanded(
-                (current) => !current
-              );
-            }}
+            onPress={() =>
+              setExpanded((value) => !value)
+            }
           >
-            <Text style={styles.readMore}>
+            <Text style={styles.seeMore}>
               {expanded
                 ? 'See less'
                 : 'See more'}
             </Text>
           </Pressable>
-        )}
+        ) : null}
       </View>
 
-      {/* POST MEDIA */}
-
-      {post.media.length > 0 && (
+      {post.media.length > 0 ? (
         <View style={styles.mediaContainer}>
           {post.media.map((media) => (
             <PostImage
@@ -374,56 +343,65 @@ export default function PostCard({
             />
           ))}
         </View>
-      )}
+      ) : null}
 
-      {/* ENGAGEMENT COUNTS */}
-
-      <View style={styles.engagement}>
-        <View style={styles.likesContainer}>
-          {likesCount > 0 && (
-            <View style={styles.reactionIcon}>
+      <View style={styles.engagementRow}>
+        <View
+          style={styles.likesContainer}
+          accessibilityLiveRegion="polite"
+        >
+          {likesCount > 0 ? (
+            <View style={styles.likeIcon}>
               <ThumbsUp
                 size={12}
                 color={Palette.white}
-                strokeWidth={2.2}
+                fill={Palette.white}
               />
             </View>
-          )}
+          ) : null}
 
-          <Text style={styles.engagementText}>
-            {likesCount} {likesCount === 1
+          <Text
+            style={[
+              styles.engagementText,
+              isLiked && styles.likedText,
+            ]}
+          >
+            {likesCount}{' '}
+            {likesCount === 1
               ? 'like'
               : 'likes'}
           </Text>
         </View>
 
-        <View style={styles.engagementRight}>
+        <View style={styles.otherEngagement}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={
-              `View ${commentsCount} comments`
-            }
             onPress={() => onComment(post)}
+            hitSlop={8}
           >
             <Text style={styles.engagementText}>
-              {commentsCount} {commentsCount === 1
+              {commentsCount}{' '}
+              {commentsCount === 1
                 ? 'comment'
                 : 'comments'}
             </Text>
           </Pressable>
 
-          <Text style={styles.engagementText}>
-            {sharesCount} {sharesCount === 1
-              ? 'share'
-              : 'shares'}
-          </Text>
+          {sharesCount > 0 ? (
+            <Text style={styles.engagementText}>
+              {sharesCount}{' '}
+              {sharesCount === 1
+                ? 'share'
+                : 'shares'}
+            </Text>
+          ) : null}
         </View>
       </View>
 
-      {/* POST ACTION BUTTONS */}
-
       <PostActions
         isLiked={isLiked}
+        isReacting={isReacting}
+        reactionDisabled={reactionDisabled}
         onLike={() => onLike(post)}
         onComment={() => onComment(post)}
         onShare={() => onShare(post)}
@@ -432,12 +410,8 @@ export default function PostCard({
   );
 }
 
-// ==========================================
-// STYLES
-// ==========================================
-
 const styles = StyleSheet.create({
-  card: {
+  container: {
     backgroundColor: Palette.white,
     borderBottomWidth: 1,
     borderBottomColor: Palette.border,
@@ -447,11 +421,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
-    paddingTop: 16,
-    gap: 8,
+    paddingTop: 14,
+    gap: 10,
   },
 
-  author: {
+  authorButton: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
@@ -470,10 +444,10 @@ const styles = StyleSheet.create({
   },
 
   authorName: {
+    flexShrink: 1,
     fontSize: 15,
     fontWeight: '700',
     color: Palette.text,
-    flexShrink: 1,
   },
 
   metadataRow: {
@@ -483,9 +457,9 @@ const styles = StyleSheet.create({
   },
 
   metadata: {
+    flexShrink: 1,
     fontSize: 12,
     color: Palette.textSecondary,
-    flexShrink: 1,
   },
 
   optionsButton: {
@@ -497,7 +471,7 @@ const styles = StyleSheet.create({
   },
 
   pressed: {
-    backgroundColor: Palette.background,
+    opacity: 0.65,
   },
 
   body: {
@@ -511,10 +485,10 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 6,
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: 999,
+    borderRadius: 20,
   },
 
   categoryText: {
@@ -528,15 +502,14 @@ const styles = StyleSheet.create({
     color: Palette.text,
   },
 
-  readMore: {
-    fontSize: 14,
+  seeMore: {
+    fontSize: 13,
     fontWeight: '700',
     color: Palette.primary,
   },
 
   mediaContainer: {
-    gap: 2,
-    backgroundColor: Palette.background,
+    gap: 3,
   },
 
   postImage: {
@@ -552,18 +525,17 @@ const styles = StyleSheet.create({
     gap: 8,
   },
 
-  fallbackText: {
-    fontSize: 13,
+  imageFallbackText: {
+    fontSize: 12,
     color: Palette.textSecondary,
   },
 
-  engagement: {
+  engagementRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingVertical: 13,
+    paddingVertical: 12,
     gap: 8,
   },
 
@@ -573,24 +545,29 @@ const styles = StyleSheet.create({
     gap: 6,
   },
 
-  reactionIcon: {
-    width: 21,
-    height: 21,
+  likeIcon: {
+    width: 22,
+    height: 22,
     borderRadius: 11,
     backgroundColor: Palette.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
 
-  engagementRight: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: 12,
-  },
-
   engagementText: {
     fontSize: 12,
     color: Palette.textSecondary,
+  },
+
+  likedText: {
+    color: Palette.primary,
+    fontWeight: '600',
+  },
+
+  otherEngagement: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 12,
   },
 });

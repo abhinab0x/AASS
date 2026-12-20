@@ -1,3 +1,4 @@
+
 import {
   Pressable,
   StyleSheet,
@@ -16,6 +17,8 @@ import { Palette } from '@/constants/design';
 
 interface PostActionsProps {
   isLiked: boolean;
+  isReacting?: boolean;
+  reactionDisabled?: boolean;
   onLike: () => void;
   onComment: () => void;
   onShare: () => void;
@@ -27,6 +30,8 @@ interface ActionButtonProps {
   onPress: () => void;
   active?: boolean;
   toggle?: boolean;
+  disabled?: boolean;
+  busy?: boolean;
 }
 
 function ActionButton({
@@ -35,6 +40,8 @@ function ActionButton({
   onPress,
   active = false,
   toggle = false,
+  disabled = false,
+  busy = false,
 }: ActionButtonProps) {
   const color = active
     ? Palette.primary
@@ -44,27 +51,34 @@ function ActionButton({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={
-        toggle ? { selected: active } : undefined
-      }
+      accessibilityState={{
+        disabled,
+        busy,
+        ...(toggle ? { selected: active } : {}),
+      }}
+      disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
-        styles.action,
-        active && styles.activeAction,
+        styles.actionButton,
+        active && styles.activeButton,
         pressed && styles.pressed,
+        disabled && !busy && styles.disabledButton,
       ]}
     >
       <Icon
         size={21}
         color={color}
-        strokeWidth={active ? 2.5 : 1.9}
+        strokeWidth={active ? 2.5 : 1.8}
+        fill={
+          toggle && active
+            ? Palette.primaryLight
+            : 'none'
+        }
       />
 
       <Text
-        numberOfLines={1}
         style={[
-          styles.label,
-          { color },
+          styles.actionLabel,
           active && styles.activeLabel,
         ]}
       >
@@ -76,6 +90,8 @@ function ActionButton({
 
 export default function PostActions({
   isLiked,
+  isReacting = false,
+  reactionDisabled = false,
   onLike,
   onComment,
   onShare,
@@ -87,6 +103,8 @@ export default function PostActions({
         label={isLiked ? 'Liked' : 'Like'}
         active={isLiked}
         toggle
+        busy={isReacting}
+        disabled={reactionDisabled || isReacting}
         onPress={onLike}
       />
 
@@ -108,39 +126,45 @@ export default function PostActions({
 const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
-    borderTopWidth: 1,
-    borderTopColor: Palette.border,
+    alignItems: 'center',
     marginHorizontal: 16,
     paddingVertical: 5,
+    borderTopWidth: 1,
+    borderTopColor: Palette.border,
     gap: 4,
   },
 
-  action: {
+  actionButton: {
     flex: 1,
     minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 10,
-    gap: 6,
-    paddingHorizontal: 4,
+    gap: 7,
   },
 
-  activeAction: {
+  activeButton: {
     backgroundColor: Palette.primaryLight,
   },
 
-  pressed: {
-    opacity: 0.65,
-  },
-
-  label: {
+  actionLabel: {
     fontSize: 13,
     fontWeight: '600',
-    flexShrink: 1,
+    color: Palette.textSecondary,
   },
 
   activeLabel: {
+    color: Palette.primary,
     fontWeight: '700',
+  },
+
+  pressed: {
+    opacity: 0.7,
+    transform: [{ scale: 0.97 }],
+  },
+
+  disabledButton: {
+    opacity: 0.5,
   },
 });

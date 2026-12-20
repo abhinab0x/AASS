@@ -1,5 +1,8 @@
 
-import { useCallback, useState } from 'react';
+import {
+  useCallback,
+  useState,
+} from 'react';
 
 import {
   ActivityIndicator,
@@ -14,13 +17,18 @@ import {
 } from 'react-native';
 
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaView } from 'react-native-safe-area-context';
+
+import {
+  SafeAreaView,
+} from 'react-native-safe-area-context';
 
 import {
   Sprout,
   CheckCircle2,
   WifiOff,
   RefreshCw,
+  AlertCircle,
+  X,
 } from 'lucide-react-native';
 
 import SocialHeader from '@/components/layout/SocialHeader';
@@ -38,6 +46,7 @@ import { useAuthStore } from '@/stores/auth.store';
 
 import { useRealFeed } from '@/features/feed/useRealFeed';
 import { useCreatePost } from '@/features/feed/useCreatePost';
+import { usePostReaction } from '@/features/feed/usePostReaction';
 
 import type {
   FeedPost,
@@ -45,7 +54,9 @@ import type {
 } from '@/types/feed';
 
 export default function HomeScreen() {
-  const user = useAuthStore((state) => state.user);
+  const user = useAuthStore(
+    (state) => state.user
+  );
 
   const {
     posts,
@@ -67,6 +78,14 @@ export default function HomeScreen() {
     error: publishError,
     reset: resetPublish,
   } = useCreatePost();
+
+  const {
+    toggleReaction,
+    isReacting,
+    pendingPostId,
+    error: reactionError,
+    reset: resetReaction,
+  } = usePostReaction();
 
   const [composerVisible, setComposerVisible] =
     useState(false);
@@ -101,7 +120,6 @@ export default function HomeScreen() {
       await publishPost(draft);
 
       setComposerVisible(false);
-
       resetPublish();
     },
     [publishPost, resetPublish]
@@ -136,7 +154,8 @@ export default function HomeScreen() {
         },
         {
           text: 'Write a post',
-          onPress: () => openComposer('general'),
+          onPress: () =>
+            openComposer('general'),
         },
       ]
     );
@@ -173,13 +192,19 @@ export default function HomeScreen() {
   );
 
   const handleLike = useCallback(
-    (_post: FeedPost) => {
-      Alert.alert(
-        'Reactions',
-        'Real post reactions are coming soon.'
-      );
+    async (post: FeedPost) => {
+      if (isReacting) {
+        return;
+      }
+
+      try {
+        await toggleReaction(post);
+      } catch {
+        // The mutation hook restores the cached
+        // reaction and exposes the error message.
+      }
     },
-    []
+    [isReacting, toggleReaction]
   );
 
   const handleComment = useCallback(
@@ -226,6 +251,7 @@ export default function HomeScreen() {
             text: post.engagement.isSaved
               ? 'Unsave post'
               : 'Save post',
+
             onPress: () =>
               Alert.alert(
                 'Saved posts',
@@ -254,14 +280,23 @@ export default function HomeScreen() {
     ({ item }) => (
       <PostCard
         post={item}
+        isReacting={
+          isReacting &&
+          pendingPostId === item.id
+        }
+        reactionDisabled={isReacting}
         onAuthorPress={handleAuthorPress}
         onOptionsPress={handleOptions}
-        onLike={handleLike}
+        onLike={(post) => {
+          void handleLike(post);
+        }}
         onComment={handleComment}
         onShare={handleShare}
       />
     ),
     [
+      isReacting,
+      pendingPostId,
       handleAuthorPress,
       handleOptions,
       handleLike,
@@ -282,6 +317,35 @@ export default function HomeScreen() {
         onMessages={handleMessages}
       />
 
+      {reactionError && !isReacting ? (
+        <View
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+          style={styles.reactionErrorBanner}
+        >
+          <AlertCircle
+            size={20}
+            color={Palette.error}
+          />
+
+          <Text style={styles.reactionErrorText}>
+            {reactionError}
+          </Text>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Dismiss reaction error"
+            onPress={resetReaction}
+            style={styles.dismissButton}
+          >
+            <X
+              size={19}
+              color="#991B1B"
+            />
+          </Pressable>
+        </View>
+      ) : null}
+
       <FlatList
         style={styles.feed}
         contentContainerStyle={styles.feedContent}
@@ -294,10 +358,15 @@ export default function HomeScreen() {
         windowSize={7}
         refreshing={isRefreshing}
         onRefresh={() => {
-          void refresh();
+          if (!isReacting) {
+            void refresh();
+          }
         }}
         onEndReached={() => {
-          if (!isFetchNextPageError) {
+          if (
+            !isReacting &&
+            !isFetchNextPageError
+          ) {
             void loadMore();
           }
         }}
@@ -450,12 +519,14 @@ export default function HomeScreen() {
 
               <Pressable
                 accessibilityRole="button"
+                disabled={isReacting}
                 onPress={() => {
                   void loadMore();
                 }}
                 style={({ pressed }) => [
                   styles.retryButton,
                   pressed && styles.pressed,
+                  isReacting && styles.disabled,
                 ]}
               >
                 <RefreshCw
@@ -565,6 +636,32 @@ const styles = StyleSheet.create({
     color: '#92400E',
   },
 
+  reactionErrorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    backgroundColor: '#FEF2F2',
+    borderBottomWidth: 1,
+    borderBottomColor: '#FECACA',
+  },
+
+  reactionErrorText: {
+    flex: 1,
+    fontSize: 12,
+    lineHeight: 18,
+    color: '#991B1B',
+  },
+
+  dismissButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
   emptyState: {
     paddingHorizontal: 36,
     paddingVertical: 48,
@@ -626,6 +723,10 @@ const styles = StyleSheet.create({
 
   pressed: {
     opacity: 0.8,
+  },
+
+  disabled: {
+    opacity: 0.5,
   },
 
   footer: {
