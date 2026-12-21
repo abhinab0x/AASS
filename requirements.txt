@@ -12,3 +12,4 @@ typing_extensions==4.16.0
 Pillow==13.0.0
 
 django-cors-headers==4.9.0
+httpx==0.29.0
