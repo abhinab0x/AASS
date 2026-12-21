@@ -233,3 +233,49 @@ class AssistantVoiceView(APIView):
 
         # Return answer, transcription and audio
         return Response(reply)
+
+# Retrieve the current conversation
+class AssistantConversationView(APIView):
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+
+        conversation = AssistantConversation.objects.filter(
+            user=request.user
+        ).first()
+
+        if conversation is None:
+
+            return Response({
+                "name": None,
+                "history": []
+            })
+
+        return Response(
+            get_conversation_state(conversation)
+        )
+
+
+# Reset the current conversation
+class AssistantConversationResetView(APIView):
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+
+        conversation = get_conversation(request.user)
+
+        AssistantConversation.objects.filter(
+            pk=conversation.pk
+        ).update(
+            name=None,
+            history=[],
+            revision=F("revision") + 1,
+            updated_at=timezone.now()
+        )
+
+        return Response({
+            "name": None,
+            "history": []
+        })

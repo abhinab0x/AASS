@@ -3,7 +3,9 @@ from django.urls import path
 from .views import (
     AssistantHealthView,
     AssistantChatView,
-    AssistantVoiceView
+    AssistantVoiceView,
+    AssistantConversationView,
+    AssistantConversationResetView
 )
 
 
@@ -28,5 +30,17 @@ urlpatterns = [
         "voice/",
         AssistantVoiceView.as_view(),
         name="voice"
+    ),
+
+    path(
+        "conversation/",
+        AssistantConversationView.as_view(),
+        name="conversation"
+    ),
+
+    path(
+        "conversation/reset/",
+        AssistantConversationResetView.as_view(),
+        name="conversation_reset"
     ),
 ]
