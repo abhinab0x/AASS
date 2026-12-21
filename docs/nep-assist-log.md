@@ -2,16 +2,14 @@
 
 
 
-### Completed standalone prototype
+- Successfully launched AgroSense using Expo Go on Android.
+- Connected the mobile application to the local Django backend.
+- Verified authenticated text chat and conversation memory.
+- Tested microphone recording and audio upload.
+- Verified mock transcription and audio playback.
+- Verified conversation reset and audio cleanup.
+- Confirmed web and Android mock voice pipeline functionality.
 
-- Nepali speech recognition using fine-tuned Whisper.
-- AI response generation using Qwen3-4B.
-- Natural Nepali speech using Kala TTS.
-- Basic conversation memory.
-- Gradio voice assistant interface.
-- Automatic response after stopping recording.
-
-### Next objective
-
-Integrate the standalone voice assistant
-into the existing AASS application.
+Next milestone:
+Deploy and test the actual Nepali Whisper, Qwen,
+and Kala models using a suitable inference environment.
