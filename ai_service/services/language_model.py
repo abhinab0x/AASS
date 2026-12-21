@@ -40,6 +40,7 @@ class QwenLanguageModel:
         self.model = None
         self.torch = None
 
+
     @property
     def is_loaded(self) -> bool:
 
@@ -49,14 +50,18 @@ class QwenLanguageModel:
             and self.torch is not None
         )
 
+
     def load(self) -> None:
 
         # Avoid loading the model more than once
+
         if self.is_loaded:
             return
 
         # Import heavy dependencies only when needed
+
         try:
+
             import torch
 
             from transformers import (
@@ -70,19 +75,25 @@ class QwenLanguageModel:
                 "AI model dependencies are not installed."
             ) from error
 
-        # Prevent accidental loading on a low-memory CPU
+
+        # Prevent accidental loading on low-memory CPU
+
         if not torch.cuda.is_available():
 
             raise RuntimeError(
                 "CUDA GPU is required for this model configuration."
             )
 
+
         # Load Qwen tokenizer
+
         tokenizer = AutoTokenizer.from_pretrained(
             QWEN_MODEL_ID
         )
 
+
         # Load Qwen model
+
         model = AutoModelForCausalLM.from_pretrained(
             QWEN_MODEL_ID,
             dtype=torch.float16,
@@ -94,6 +105,7 @@ class QwenLanguageModel:
         self.torch = torch
         self.tokenizer = tokenizer
         self.model = model
+
 
     def generate(
         self,
@@ -107,7 +119,9 @@ class QwenLanguageModel:
                 "Qwen model has not been loaded."
             )
 
+
         # Prepare system prompt and conversation
+
         messages = build_messages(
             question,
             memory
@@ -119,25 +133,39 @@ class QwenLanguageModel:
             add_generation_prompt=True
         )
 
+
         # Convert text to model input
+
         inputs = self.tokenizer(
             [prompt],
             return_tensors="pt"
         ).to(self.model.device)
 
-        # Generate AI response
+
+        # Generate AI response using improved settings
+
         with self.torch.inference_mode():
 
             outputs = self.model.generate(
                 **inputs,
-                max_new_tokens=384,
-                do_sample=False
+                max_new_tokens=256,
+                do_sample=True,
+                temperature=0.7,
+                top_p=0.8,
+                top_k=20,
+                repetition_penalty=1.12,
+                no_repeat_ngram_size=5
             )
 
-        # Extract only the newly generated tokens
+
+        # Extract only newly generated tokens
+
         response_ids = outputs[0][
             inputs.input_ids.shape[-1]:
         ]
+
+
+        # Decode generated response
 
         answer = self.tokenizer.decode(
             response_ids,

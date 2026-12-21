@@ -2,14 +2,22 @@
 
 
 
-- Successfully launched AgroSense using Expo Go on Android.
-- Connected the mobile application to the local Django backend.
-- Verified authenticated text chat and conversation memory.
-- Tested microphone recording and audio upload.
-- Verified mock transcription and audio playback.
-- Verified conversation reset and audio cleanup.
-- Confirmed web and Android mock voice pipeline functionality.
+- Successfully initialized the real AI service on a Colab GPU.
+- Verified actual Qwen Nepali response generation.
+- Reduced repetitive responses through sampling and
+  repetition-control configuration.
+- Verified real Nepali Whisper speech recognition.
+- Verified actual Kala Nepali speech generation.
+- Successfully tested the integrated FastAPI voice endpoint.
+- Verified conversation memory in real mode.
+- Tested WAV, WebM and M4A audio formats.
+
+Limitations:
+- Colab GPU availability is not guaranteed.
+- Real inference has not yet been connected to the mobile
+  application through a dedicated inference host.
+- A lightweight CPU inference alternative is planned.
 
 Next milestone:
-Deploy and test the actual Nepali Whisper, Qwen,
-and Kala models using a suitable inference environment.
+Implement CPU inference while maintaining the original
+CUDA GPU implementation.
