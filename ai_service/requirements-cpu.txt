@@ -1,0 +1,6 @@
+-r requirements.txt
+
+faster-whisper
+llama-cpp-python
+kala-tts
+huggingface-hub

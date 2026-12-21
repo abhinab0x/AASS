@@ -6,6 +6,10 @@ from services.language_model import QwenLanguageModel
 
 from services.speech_to_text import NepaliSpeechRecognizer
 
+from services.cpu_language_model import CPUQwenLanguageModel
+
+from services.cpu_speech_to_text import CPUWhisperRecognizer
+
 from services.text_to_speech import KalaTextToSpeech
 
 from services.mock_language_model import DevelopmentLanguageModel
@@ -32,22 +36,43 @@ def create_assistant(
     # Actual AI inference mode
     if settings.ai_mode == "real":
 
-        speech_recognizer = NepaliSpeechRecognizer()
+        # Lightweight CPU implementation
+        if settings.ai_device == "cpu":
 
-        language_model = QwenLanguageModel()
+            speech_recognizer = CPUWhisperRecognizer(
+                model_path=settings.cpu_whisper_model_path
+            )
 
+            language_model = CPUQwenLanguageModel(
+                model_path=settings.cpu_qwen_model_path
+            )
+
+        # Original GPU implementation
+        elif settings.ai_device == "cuda":
+
+            speech_recognizer = NepaliSpeechRecognizer()
+
+            language_model = QwenLanguageModel()
+
+        else:
+
+            raise ValueError(
+                "Unsupported AI device."
+            )
+
+        # Kala is shared by CPU and GPU modes
         text_to_speech = KalaTextToSpeech()
 
-        # Load actual Qwen model
+        # Load selected Qwen model
         language_model.load()
 
-        # Load actual Whisper model
+        # Load selected Whisper model
         speech_recognizer.load()
 
         # Initialize Kala
         text_to_speech.initialize()
 
-        # Warm up the Kala voice engine
+        # Warm up Kala voice engine
         text_to_speech.synthesize("नमस्ते।")
 
         return AgroSenseAssistant(
