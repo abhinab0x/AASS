@@ -1,7 +1,11 @@
+import os
+from unittest.mock import patch
+
 import base64
 import io
 import unittest
 import wave
+
 
 from fastapi.testclient import TestClient
 
@@ -12,9 +16,16 @@ class TestAssistantAPI(unittest.TestCase):
 
     def setUp(self):
 
-        self.client = self.enterContext(
-            TestClient(app)
+        self.enterContext(
+        patch.dict(
+            os.environ,
+            {"AGROSENSE_AI_MODE": "mock"}
         )
+    )
+
+        self.client = self.enterContext(
+        TestClient(app)
+    )
 
     def create_test_audio(self):
 

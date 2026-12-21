@@ -1,17 +1,22 @@
 import base64
 
+from contextlib import asynccontextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from threading import Lock
 
 from fastapi import (
     FastAPI,
     File,
     Form,
     UploadFile,
-    HTTPException
+    HTTPException,
+    Request
 )
 
 from pydantic import ValidationError
+
+from config import load_settings
 
 from schemas import (
     ChatRequest,
@@ -21,19 +26,39 @@ from schemas import (
     VoiceResponse
 )
 
-from services.assistant import AgroSenseAssistant
+from services.factory import create_assistant
 from services.memory import ConversationMemory
-from services.mock_language_model import DevelopmentLanguageModel
 
-from services.mock_audio import (
-    DevelopmentSpeechRecognizer,
-    DevelopmentTextToSpeech
-)
+
+# Application startup and shutdown
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+
+    settings = load_settings()
+
+    app.state.settings = settings
+
+    app.state.assistant = create_assistant(settings)
+
+    app.state.inference_lock = Lock()
+
+    print(
+        f"AgroSense started in {settings.ai_mode} mode."
+    )
+
+    try:
+        yield
+
+    finally:
+        app.state.assistant = None
+
+        print("AgroSense AI Service stopped.")
 
 
 app = FastAPI(
     title="AgroSense AI Service",
-    version="0.3.0"
+    version="0.4.0",
+    lifespan=lifespan
 )
 
 
@@ -50,14 +75,6 @@ ALLOWED_EXTENSIONS = {
     ".3gp",
     ".caf"
 }
-
-
-# Initialize development components
-assistant = AgroSenseAssistant(
-    speech_recognizer=DevelopmentSpeechRecognizer(),
-    language_model=DevelopmentLanguageModel(),
-    text_to_speech=DevelopmentTextToSpeech()
-)
 
 
 def create_memory(
@@ -87,33 +104,60 @@ def create_conversation_state(
 
 
 @app.get("/health")
-def health_check():
+def health_check(request: Request):
+
+    settings = request.app.state.settings
+
+    assistant = request.app.state.assistant
+
+    models_loaded = (
+        settings.ai_mode == "real"
+        and assistant.language_model.is_loaded
+        and assistant.speech_recognizer.is_loaded
+        and assistant.text_to_speech.is_initialized
+    )
 
     return {
         "status": "ok",
         "service": "AgroSense AI",
-        "models_loaded": False,
-        "mode": "mock"
+        "models_loaded": bool(models_loaded),
+        "mode": settings.ai_mode
     }
 
 
 @app.post("/chat", response_model=ChatResponse)
-def chat(request: ChatRequest):
+def chat(
+    payload: ChatRequest,
+    request: Request
+):
+
+    assistant = request.app.state.assistant
+
+    settings = request.app.state.settings
 
     memory = create_memory(
-        request.conversation
+        payload.conversation
     )
 
-    reply = assistant.chat(
-        question=request.question,
-        memory=memory
-    )
+    # Prevent simultaneous model inference
+    with request.app.state.inference_lock:
 
-    mode = (
-        "identity"
-        if reply.source == "identity"
-        else "mock"
-    )
+        reply = assistant.chat(
+            question=payload.question,
+            memory=memory
+        )
+
+    if reply.source == "identity":
+
+        mode = "identity"
+
+    elif settings.ai_mode == "real":
+
+        mode = "ai"
+
+    else:
+
+        mode = "mock"
 
     return ChatResponse(
         answer=reply.answer,
@@ -124,13 +168,17 @@ def chat(request: ChatRequest):
 
 @app.post("/voice", response_model=VoiceResponse)
 def voice(
+    request: Request,
     audio: UploadFile = File(...),
     conversation: str = Form("{}")
 ):
 
+    assistant = request.app.state.assistant
+
+    settings = request.app.state.settings
+
     try:
 
-        # Validate uploaded file extension
         extension = Path(
             audio.filename or ""
         ).suffix.lower()
@@ -142,7 +190,6 @@ def voice(
                 detail="Unsupported audio file extension."
             )
 
-        # Read uploaded audio
         audio_content = audio.file.read(
             MAX_AUDIO_SIZE + 1
         )
@@ -161,7 +208,6 @@ def voice(
                 detail="Audio must not exceed 5 MB."
             )
 
-        # Validate conversation state
         try:
 
             state = ConversationState.model_validate_json(
@@ -177,7 +223,7 @@ def voice(
 
         memory = create_memory(state)
 
-        # Create temporary audio file
+        # Use a unique temporary audio file
         with TemporaryDirectory() as temp_dir:
 
             audio_path = (
@@ -186,13 +232,22 @@ def voice(
 
             audio_path.write_bytes(audio_content)
 
-            # Execute complete voice workflow
-            reply = assistant.voice(
-                audio_path,
-                memory
-            )
+            try:
 
-        # Convert response audio to Base64
+                with request.app.state.inference_lock:
+
+                    reply = assistant.voice(
+                        audio_path,
+                        memory
+                    )
+
+            except ValueError:
+
+                raise HTTPException(
+                    status_code=422,
+                    detail="No usable speech was recognized."
+                )
+
         encoded_audio = None
 
         if reply.audio is not None:
@@ -201,23 +256,37 @@ def voice(
                 reply.audio
             ).decode("ascii")
 
+        is_real = settings.ai_mode == "real"
+
+        if reply.source == "identity":
+
+            response_mode = "identity"
+
+        else:
+
+            response_mode = "ai" if is_real else "mock"
+
+        audio_kind = None
+
+        if encoded_audio:
+
+            audio_kind = (
+                "speech" if is_real else "test_tone"
+            )
+
         return VoiceResponse(
             question=reply.question,
             answer=reply.answer,
-            mode=(
-                "identity"
-                if reply.source == "identity"
-                else "mock"
+            mode=response_mode,
+            transcription_mode=(
+                "whisper" if is_real else "mock"
             ),
-            transcription_mode="mock",
             conversation=create_conversation_state(memory),
             audio_base64=encoded_audio,
             audio_mime_type=(
                 "audio/wav" if encoded_audio else None
             ),
-            audio_kind=(
-                "test_tone" if encoded_audio else None
-            ),
+            audio_kind=audio_kind,
             audio_failed=reply.audio_failed
         )
 
