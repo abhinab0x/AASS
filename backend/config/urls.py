@@ -26,6 +26,11 @@ urlpatterns = [
         "api/feed/",
         include("feed.urls"),
     ),
+        # AI assistant
+    path(
+        "api/assistant/",
+        include("assistant.urls"),
+    ),
 
     # JWT authentication
     path(
