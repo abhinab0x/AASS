@@ -1,4 +1,6 @@
 from fastapi import FastAPI
+from schemas import ChatRequest, ChatResponse
+
 
 app = FastAPI(
     title="AgroSense AI Service",
@@ -14,3 +16,17 @@ def health_check():
         "service": "AgroSense AI",
         "models_loaded": False
     }
+
+
+@app.post("/chat", response_model=ChatResponse)
+def chat(request: ChatRequest):
+
+    answer = (
+        "नमस्ते! म एग्रोसेन्स कृषि सहायक हुँ। "
+        f"तपाईंको प्रश्न प्राप्त भयो: {request.question}"
+    )
+
+    return ChatResponse(
+        answer=answer,
+        mode="mock"
+    )
