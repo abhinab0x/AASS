@@ -1,4 +1,3 @@
-
 import {
   useCallback,
   useState,
@@ -38,6 +37,8 @@ import Button from '@/components/ui/Button';
 
 import SavedPostsModal from '@/components/feed/SavedPostsModal';
 
+import AssistantModal from '@/components/assistant/AssistantModal';
+
 import { Palette } from '@/constants/design';
 
 import { useAuthStore } from '@/stores/auth.store';
@@ -48,8 +49,9 @@ import {
 
 import { getApiError } from '@/utils/api-error';
 
+
 // ==================================================
-// UPCOMING FARMING TOOLS
+// FARMING TOOLS
 // ==================================================
 
 interface FarmingTool {
@@ -86,11 +88,13 @@ const FARMING_TOOLS: FarmingTool[] = [
   },
 ];
 
+
 // ==================================================
 // MENU SCREEN
 // ==================================================
 
 export default function MenuScreen() {
+
   const user = useAuthStore(
     (state) => state.user
   );
@@ -107,8 +111,9 @@ export default function MenuScreen() {
     (state) => state.status
   );
 
+
   // ==================================================
-  // SAVED POSTS MODAL STATE
+  // MODAL STATES
   // ==================================================
 
   const [
@@ -116,11 +121,29 @@ export default function MenuScreen() {
     setSavedPostsVisible,
   ] = useState(false);
 
+  const [
+    assistantVisible,
+    setAssistantVisible,
+  ] = useState(false);
+
+
+  // ==================================================
+  // AUTHENTICATION GUARD
+  // ==================================================
+
   const canOpenSavedPosts =
     status === 'authenticated' &&
     user !== null &&
     user !== undefined &&
     !loading;
+
+  const canOpenAssistant =
+    canOpenSavedPosts;
+
+
+  // ==================================================
+  // USER DISPLAY NAME
+  // ==================================================
 
   const displayName =
     [
@@ -133,11 +156,13 @@ export default function MenuScreen() {
     user?.username ||
     'Farmer';
 
+
   // ==================================================
   // SAVED POSTS HANDLERS
   // ==================================================
 
   const openSavedPosts = useCallback(() => {
+
     const session =
       useAuthStore.getState();
 
@@ -150,18 +175,52 @@ export default function MenuScreen() {
     }
 
     setSavedPostsVisible(true);
+
   }, []);
 
   const closeSavedPosts = useCallback(() => {
+
     setSavedPostsVisible(false);
+
   }, []);
+
+
+  // ==================================================
+  // ASSISTANT HANDLERS
+  // ==================================================
+
+  const openAssistant = useCallback(() => {
+
+    const session =
+      useAuthStore.getState();
+
+    if (
+      session.status !== 'authenticated' ||
+      !session.user ||
+      session.isLoading
+    ) {
+      return;
+    }
+
+    setAssistantVisible(true);
+
+  }, []);
+
+  const closeAssistant = useCallback(() => {
+
+    setAssistantVisible(false);
+
+  }, []);
+
 
   // ==================================================
   // LOGOUT
   // ==================================================
 
   async function handleLogout() {
+
     setSavedPostsVisible(false);
+    setAssistantVisible(false);
 
     const success = await logout();
 
@@ -169,16 +228,19 @@ export default function MenuScreen() {
       useAuthStore.getState().error;
 
     if (message) {
+
       Alert.alert(
         success
           ? 'Signed out'
           : 'Logout failed',
         message
       );
+
     }
   }
 
   function confirmLogout() {
+
     Alert.alert(
       'Log out?',
       'Are you sure you want to sign out of AgroSense?',
@@ -196,14 +258,18 @@ export default function MenuScreen() {
         },
       ]
     );
+
   }
+
 
   // ==================================================
   // DEVELOPMENT SESSION VERIFICATION
   // ==================================================
 
   async function testSession() {
+
     try {
+
       const response =
         await protectedClient.get(
           '/accounts/me/'
@@ -213,19 +279,25 @@ export default function MenuScreen() {
         'Session verified',
         `Authenticated as ${response.data.username}`
       );
+
     } catch (error) {
+
       Alert.alert(
         'Session check failed',
         getApiError(error)
       );
+
     }
+
   }
+
 
   // ==================================================
   // SCREEN INTERFACE
   // ==================================================
 
   return (
+
     <SafeAreaView
       edges={[
         'top',
@@ -234,48 +306,64 @@ export default function MenuScreen() {
       ]}
       style={styles.container}
     >
+
       <StatusBar style="light" />
+
 
       {/* MENU HEADER */}
 
       <View style={styles.header}>
+
         <View style={styles.headerTop}>
+
           <Text style={styles.title}>
             Menu
           </Text>
 
           <View style={styles.headerIcon}>
+
             <Sprout
               size={25}
               color="#BBF7D0"
             />
+
           </View>
+
         </View>
 
         <Text style={styles.subtitle}>
           Your complete digital farming toolkit.
         </Text>
+
       </View>
+
+
+      {/* SCROLL CONTENT */}
 
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={
-          styles.content
-        }
+        contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
+
+
         {/* USER PROFILE */}
 
         <View style={styles.profileWrapper}>
+
           <View style={styles.profileCard}>
+
             <View style={styles.avatar}>
+
               <CircleUserRound
                 size={40}
                 color={Palette.primary}
               />
+
             </View>
 
             <View style={styles.profileDetails}>
+
               <Text style={styles.name}>
                 {displayName}
               </Text>
@@ -285,6 +373,7 @@ export default function MenuScreen() {
               </Text>
 
               <View style={styles.roleBadge}>
+
                 <Sprout
                   size={12}
                   color="#BBF7D0"
@@ -293,12 +382,20 @@ export default function MenuScreen() {
                 <Text style={styles.roleText}>
                   {user?.role || 'farmer'}
                 </Text>
+
               </View>
+
             </View>
+
           </View>
+
         </View>
 
+
+        {/* MAIN SECTIONS */}
+
         <View style={styles.sections}>
+
 
           {/* PERSONAL SHORTCUTS */}
 
@@ -325,32 +422,37 @@ export default function MenuScreen() {
                 styles.disabled,
             ]}
           >
+
             <View style={styles.savedCardTop}>
+
               <View style={styles.savedIcon}>
+
                 <Bookmark
                   size={28}
                   color={Palette.primary}
                   fill={Palette.primaryLight}
                   strokeWidth={2}
                 />
+
               </View>
 
               <View style={styles.savedDetails}>
+
                 <Text style={styles.savedTitle}>
                   Saved posts
                 </Text>
 
-                <Text
-                  style={styles.savedSubtitle}
-                >
+                <Text style={styles.savedSubtitle}>
                   Your knowledge library
                 </Text>
+
               </View>
 
               <ChevronRight
                 size={22}
                 color={Palette.primary}
               />
+
             </View>
 
             <View style={styles.savedDivider} />
@@ -362,6 +464,7 @@ export default function MenuScreen() {
             </Text>
 
             <View style={styles.privacyRow}>
+
               <Lock
                 size={13}
                 color={Palette.primaryDark}
@@ -370,8 +473,11 @@ export default function MenuScreen() {
               <Text style={styles.privacyText}>
                 Private collection
               </Text>
+
             </View>
+
           </Pressable>
+
 
           {/* FARMING TOOLS */}
 
@@ -380,15 +486,20 @@ export default function MenuScreen() {
           </Text>
 
           <View style={styles.featureCard}>
+
             <View style={styles.featureHeader}>
+
               <View style={styles.featureIcon}>
+
                 <LayoutGrid
                   size={25}
                   color={Palette.primary}
                 />
+
               </View>
 
               <View style={styles.featureDetails}>
+
                 <Text style={styles.featureTitle}>
                   Everything you need to grow
                 </Text>
@@ -396,18 +507,49 @@ export default function MenuScreen() {
                 <Text style={styles.featureText}>
                   More tools coming soon
                 </Text>
+
               </View>
+
             </View>
 
+
+            {/* FARMING TOOLS GRID */}
+
             <View style={styles.toolsGrid}>
+
               {FARMING_TOOLS.map((tool) => {
+
                 const Icon = tool.icon;
 
+                const isAssistant =
+                  tool.title === 'AI assistant';
+
                 return (
-                  <View
+
+                  <Pressable
                     key={tool.title}
-                    style={styles.toolCard}
+                    disabled={
+                      !isAssistant ||
+                      !canOpenAssistant
+                    }
+                    onPress={openAssistant}
+                    accessibilityRole={
+                      isAssistant
+                        ? 'button'
+                        : undefined
+                    }
+                    accessibilityLabel={tool.title}
+                    style={({ pressed }) => [
+                      styles.toolCard,
+
+                      isAssistant &&
+                        styles.activeToolCard,
+
+                      pressed &&
+                        styles.savedCardPressed,
+                    ]}
                   >
+
                     <View
                       style={[
                         styles.toolIcon,
@@ -417,28 +559,41 @@ export default function MenuScreen() {
                         },
                       ]}
                     >
+
                       <Icon
                         size={23}
                         color={tool.color}
                       />
+
                     </View>
 
-                    <Text
-                      style={styles.toolTitle}
-                    >
+                    <Text style={styles.toolTitle}>
                       {tool.title}
                     </Text>
 
                     <Text
-                      style={styles.toolStatus}
+                      style={[
+                        styles.toolStatus,
+
+                        isAssistant &&
+                          styles.activeToolStatus,
+                      ]}
                     >
-                      Coming soon
+                      {isAssistant
+                        ? 'Open assistant'
+                        : 'Coming soon'}
                     </Text>
-                  </View>
+
+                  </Pressable>
+
                 );
+
               })}
+
             </View>
+
           </View>
+
 
           {/* ACCOUNT AND SECURITY */}
 
@@ -447,17 +602,20 @@ export default function MenuScreen() {
           </Text>
 
           <View style={styles.accountCard}>
+
             <View style={styles.securityRow}>
+
               <View style={styles.securityIcon}>
+
                 <ShieldCheck
                   size={26}
                   color={Palette.primary}
                 />
+
               </View>
 
-              <View
-                style={styles.securityDetails}
-              >
+              <View style={styles.securityDetails}>
+
                 <Text style={styles.securityTitle}>
                   Secure session
                 </Text>
@@ -465,18 +623,22 @@ export default function MenuScreen() {
                 <Text style={styles.securityText}>
                   Your account is authenticated.
                 </Text>
+
               </View>
+
             </View>
 
             <View style={styles.accountDivider} />
 
             {__DEV__ && (
+
               <Button
                 title="Test Session"
                 variant="outline"
                 disabled={loading}
                 onPress={testSession}
               />
+
             )}
 
             <Button
@@ -486,11 +648,14 @@ export default function MenuScreen() {
               disabled={loading}
               onPress={confirmLogout}
             />
+
           </View>
+
 
           {/* FOOTER */}
 
           <View style={styles.footer}>
+
             <Sprout
               size={18}
               color={Palette.primary}
@@ -499,9 +664,13 @@ export default function MenuScreen() {
             <Text style={styles.footerText}>
               AgroSense · Growing together
             </Text>
+
           </View>
+
         </View>
+
       </ScrollView>
+
 
       {/* SAVED POSTS INTERFACE */}
 
@@ -512,19 +681,36 @@ export default function MenuScreen() {
         }
         onClose={closeSavedPosts}
       />
+
+
+      {/* AI ASSISTANT INTERFACE */}
+
+      <AssistantModal
+        visible={
+          assistantVisible &&
+          status === 'authenticated'
+        }
+        onClose={closeAssistant}
+      />
+
     </SafeAreaView>
+
   );
+
 }
+
 
 // ==================================================
 // STYLES
 // ==================================================
 
 const styles = StyleSheet.create({
+
   container: {
     flex: 1,
     backgroundColor: '#123D29',
   },
+
 
   // HEADER
 
@@ -564,6 +750,7 @@ const styles = StyleSheet.create({
     color: '#BBF7D0',
   },
 
+
   // SCROLL CONTENT
 
   scrollView: {
@@ -579,6 +766,7 @@ const styles = StyleSheet.create({
     padding: 16,
     gap: 16,
   },
+
 
   // USER PROFILE
 
@@ -644,6 +832,7 @@ const styles = StyleSheet.create({
     textTransform: 'capitalize',
   },
 
+
   // SECTION HEADINGS
 
   sectionTitle: {
@@ -655,7 +844,8 @@ const styles = StyleSheet.create({
     marginLeft: 2,
   },
 
-  // SAVED POSTS SHORTCUT
+
+  // SAVED POSTS
 
   savedCard: {
     backgroundColor: Palette.white,
@@ -664,7 +854,6 @@ const styles = StyleSheet.create({
     borderColor: '#D1E7D7',
     padding: 18,
     gap: 15,
-
     shadowColor: '#123D29',
     shadowOffset: {
       width: 0,
@@ -745,6 +934,7 @@ const styles = StyleSheet.create({
     color: Palette.primaryDark,
   },
 
+
   // FARMING TOOLS
 
   featureCard: {
@@ -806,6 +996,11 @@ const styles = StyleSheet.create({
     gap: 9,
   },
 
+  activeToolCard: {
+    backgroundColor: '#F0FDF4',
+    borderColor: '#BBF7D0',
+  },
+
   toolIcon: {
     width: 42,
     height: 42,
@@ -824,6 +1019,12 @@ const styles = StyleSheet.create({
     fontSize: 10,
     color: Palette.textSecondary,
   },
+
+  activeToolStatus: {
+    color: Palette.primary,
+    fontWeight: '700',
+  },
+
 
   // ACCOUNT AND SECURITY
 
@@ -875,11 +1076,13 @@ const styles = StyleSheet.create({
     marginVertical: 2,
   },
 
+
   // INTERACTION STATES
 
   disabled: {
     opacity: 0.5,
   },
+
 
   // FOOTER
 
@@ -896,4 +1099,5 @@ const styles = StyleSheet.create({
     color: Palette.textMuted,
     textAlign: 'center',
   },
+
 });
