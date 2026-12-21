@@ -1,12 +1,22 @@
+import json
 import httpx
+
+from pathlib import Path
 
 from django.conf import settings
 
-from .serializers import AIChatResponseSerializer
+from .serializers import (
+    AIChatResponseSerializer,
+    AIVoiceResponseSerializer
+)
 
 
 class AIServiceUnavailable(Exception):
     """Raised when the AI service is unavailable."""
+
+
+class AIServiceInputError(Exception):
+    """Raised when the AI service rejects an input."""
 
 
 class AIServiceClient:
@@ -37,7 +47,6 @@ class AIServiceClient:
                 "AI service is unavailable."
             ) from error
 
-        # Validate the health response
         if (
             not isinstance(data, dict)
             or data.get("status") != "ok"
@@ -89,7 +98,6 @@ class AIServiceClient:
                 "AI chat service is unavailable."
             ) from error
 
-        # Validate the AI response
         serializer = AIChatResponseSerializer(
             data=data
         )
@@ -98,6 +106,83 @@ class AIServiceClient:
 
             raise AIServiceUnavailable(
                 "AI service returned an invalid chat response."
+            )
+
+        return serializer.validated_data
+
+    def voice(
+        self,
+        audio_file,
+        conversation: dict
+    ) -> dict:
+
+        url = f"{self.base_url}/voice"
+
+        extension = Path(
+            audio_file.name
+        ).suffix.lower()
+
+        audio_file.seek(0)
+
+        # Prepare multipart audio upload
+        files = {
+            "audio": (
+                f"recording{extension}",
+                audio_file,
+                getattr(
+                    audio_file,
+                    "content_type",
+                    None
+                ) or "application/octet-stream"
+            )
+        }
+
+        form_data = {
+            "conversation": json.dumps(
+                conversation,
+                ensure_ascii=False
+            )
+        }
+
+        try:
+
+            response = httpx.post(
+                url,
+                files=files,
+                data=form_data,
+                timeout=httpx.Timeout(
+                    120.0,
+                    connect=5.0
+                ),
+                follow_redirects=False
+            )
+
+            if response.status_code in (
+                400, 413, 415, 422
+            ):
+
+                raise AIServiceInputError(
+                    "Audio could not be processed."
+                )
+
+            response.raise_for_status()
+
+            data = response.json()
+
+        except (httpx.HTTPError, ValueError) as error:
+
+            raise AIServiceUnavailable(
+                "AI voice service is unavailable."
+            ) from error
+
+        serializer = AIVoiceResponseSerializer(
+            data=data
+        )
+
+        if not serializer.is_valid():
+
+            raise AIServiceUnavailable(
+                "AI service returned an invalid voice response."
             )
 
         return serializer.validated_data
