@@ -1,6 +1,7 @@
 -r requirements.txt
 
 faster-whisper
+av<19
 llama-cpp-python
 kala-tts
 huggingface-hub

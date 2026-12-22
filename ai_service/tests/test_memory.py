@@ -6,6 +6,7 @@ from services.memory import ConversationMemory
 class TestConversationMemory(unittest.TestCase):
 
     def setUp(self):
+
         self.memory = ConversationMemory()
 
     def test_remember_name(self):
@@ -20,14 +21,18 @@ class TestConversationMemory(unittest.TestCase):
         )
 
         self.assertEqual(
-            self.memory.handle_identity_question("मेरो नाम के हो?"),
+            self.memory.handle_identity_question(
+                "मेरो नाम के हो?"
+            ),
             "तपाईंको नाम सामीप्य हो।"
         )
 
     def test_unknown_name(self):
 
         self.assertEqual(
-            self.memory.handle_identity_question("मेरो नाम के हो?"),
+            self.memory.handle_identity_question(
+                "मेरो नाम के हो?"
+            ),
             "तपाईंले आफ्नो नाम बताउनुभएको छैन।"
         )
 
@@ -36,6 +41,15 @@ class TestConversationMemory(unittest.TestCase):
         self.assertEqual(
             self.memory.handle_identity_question(
                 "तपाईंको नाम के हो?"
+            ),
+            "मेरो नाम एग्रोसेन्स हो।"
+        )
+
+    def test_assistant_identity_whisper_spelling(self):
+
+        self.assertEqual(
+            self.memory.handle_identity_question(
+                "तपाईँको नाम के हो"
             ),
             "मेरो नाम एग्रोसेन्स हो।"
         )
@@ -52,12 +66,25 @@ class TestConversationMemory(unittest.TestCase):
             "मेरो नाम राम हो।"
         )
 
-        self.assertEqual(self.memory.name, "सामीप्य")
-        self.assertEqual(second_memory.name, "राम")
+        self.assertEqual(
+            self.memory.name,
+            "सामीप्य"
+        )
 
-        self.memory.add_exchange("नमस्ते", "नमस्ते सामीप्य!")
+        self.assertEqual(
+            second_memory.name,
+            "राम"
+        )
 
-        self.assertEqual(second_memory.recent_messages(), [])
+        self.memory.add_exchange(
+            "नमस्ते",
+            "नमस्ते सामीप्य!"
+        )
+
+        self.assertEqual(
+            second_memory.recent_messages(),
+            []
+        )
 
     def test_general_question(self):
 
@@ -70,6 +97,7 @@ class TestConversationMemory(unittest.TestCase):
     def test_recent_history_limit(self):
 
         for index in range(5):
+
             self.memory.add_exchange(
                 f"Question {index}",
                 f"Answer {index}"
@@ -107,4 +135,5 @@ class TestConversationMemory(unittest.TestCase):
 
 
 if __name__ == "__main__":
+
     unittest.main()
