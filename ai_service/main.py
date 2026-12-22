@@ -1,3 +1,4 @@
+
 import base64
 
 from contextlib import asynccontextmanager
@@ -14,6 +15,8 @@ from fastapi import (
     Request
 )
 
+from fastapi.responses import JSONResponse
+
 from pydantic import ValidationError
 
 from config import load_settings
@@ -29,8 +32,16 @@ from schemas import (
 from services.factory import create_assistant
 from services.memory import ConversationMemory
 
+from services.groq_models import (
+    GroqServiceError,
+    GROQ_AUDIO_EXTENSIONS
+)
 
-# Application startup and shutdown
+
+# ==========================================
+# APPLICATION STARTUP AND SHUTDOWN
+# ==========================================
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
 
@@ -46,10 +57,17 @@ async def lifespan(app: FastAPI):
         f"AgroSense started in {settings.ai_mode} mode."
     )
 
+    if settings.ai_mode == "real":
+
+        print(
+            f"AI provider: {settings.ai_provider}"
+        )
+
     try:
         yield
 
     finally:
+
         app.state.assistant = None
 
         print("AgroSense AI Service stopped.")
@@ -61,6 +79,30 @@ app = FastAPI(
     lifespan=lifespan
 )
 
+
+# ==========================================
+# GROQ API FAILURE HANDLING
+# ==========================================
+
+@app.exception_handler(GroqServiceError)
+async def groq_error_handler(
+    request: Request,
+    error: GroqServiceError
+):
+
+    return JSONResponse(
+        status_code=503,
+        content={
+            "detail": (
+                "AI provider is temporarily unavailable."
+            )
+        }
+    )
+
+
+# ==========================================
+# AUDIO CONFIGURATION
+# ==========================================
 
 MAX_AUDIO_SIZE = 5 * 1024 * 1024
 
@@ -76,6 +118,10 @@ ALLOWED_EXTENSIONS = {
     ".caf"
 }
 
+
+# ==========================================
+# CONVERSATION MEMORY
+# ==========================================
 
 def create_memory(
     conversation: ConversationState
@@ -103,6 +149,10 @@ def create_conversation_state(
     )
 
 
+# ==========================================
+# HEALTH ENDPOINT
+# ==========================================
+
 @app.get("/health")
 def health_check(request: Request):
 
@@ -121,9 +171,18 @@ def health_check(request: Request):
         "status": "ok",
         "service": "AgroSense AI",
         "models_loaded": bool(models_loaded),
-        "mode": settings.ai_mode
+        "mode": settings.ai_mode,
+        "provider": (
+            settings.ai_provider
+            if settings.ai_mode == "real"
+            else "mock"
+        )
     }
 
+
+# ==========================================
+# TEXT CHAT ENDPOINT
+# ==========================================
 
 @app.post("/chat", response_model=ChatResponse)
 def chat(
@@ -162,9 +221,15 @@ def chat(
     return ChatResponse(
         answer=reply.answer,
         mode=mode,
-        conversation=create_conversation_state(memory)
+        conversation=create_conversation_state(
+            memory
+        )
     )
 
+
+# ==========================================
+# VOICE CHAT ENDPOINT
+# ==========================================
 
 @app.post("/voice", response_model=VoiceResponse)
 def voice(
@@ -179,17 +244,32 @@ def voice(
 
     try:
 
+        # Determine file extension
         extension = Path(
             audio.filename or ""
         ).suffix.lower()
 
-        if extension not in ALLOWED_EXTENSIONS:
+        # Select supported audio formats
+        supported_extensions = ALLOWED_EXTENSIONS
+
+        if (
+            settings.ai_mode == "real"
+            and settings.ai_provider == "groq"
+        ):
+
+            supported_extensions = (
+                GROQ_AUDIO_EXTENSIONS
+            )
+
+        # Validate file extension
+        if extension not in supported_extensions:
 
             raise HTTPException(
                 status_code=415,
                 detail="Unsupported audio file extension."
             )
 
+        # Read and validate uploaded audio
         audio_content = audio.file.read(
             MAX_AUDIO_SIZE + 1
         )
@@ -208,6 +288,7 @@ def voice(
                 detail="Audio must not exceed 5 MB."
             )
 
+        # Validate conversation state
         try:
 
             state = ConversationState.model_validate_json(
@@ -223,7 +304,7 @@ def voice(
 
         memory = create_memory(state)
 
-        # Use a unique temporary audio file
+        # Store uploaded audio temporarily
         with TemporaryDirectory() as temp_dir:
 
             audio_path = (
@@ -248,6 +329,7 @@ def voice(
                     detail="No usable speech was recognized."
                 )
 
+        # Encode generated WAV audio
         encoded_audio = None
 
         if reply.audio is not None:
@@ -258,6 +340,7 @@ def voice(
 
         is_real = settings.ai_mode == "real"
 
+        # Determine response mode
         if reply.source == "identity":
 
             response_mode = "identity"
@@ -266,6 +349,7 @@ def voice(
 
             response_mode = "ai" if is_real else "mock"
 
+        # Determine audio kind
         audio_kind = None
 
         if encoded_audio:
@@ -274,6 +358,7 @@ def voice(
                 "speech" if is_real else "test_tone"
             )
 
+        # Return complete voice response
         return VoiceResponse(
             question=reply.question,
             answer=reply.answer,
@@ -281,7 +366,9 @@ def voice(
             transcription_mode=(
                 "whisper" if is_real else "mock"
             ),
-            conversation=create_conversation_state(memory),
+            conversation=create_conversation_state(
+                memory
+            ),
             audio_base64=encoded_audio,
             audio_mime_type=(
                 "audio/wav" if encoded_audio else None

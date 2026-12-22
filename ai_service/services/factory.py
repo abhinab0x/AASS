@@ -1,3 +1,4 @@
+
 from config import Settings
 
 from services.assistant import AgroSenseAssistant
@@ -9,6 +10,11 @@ from services.speech_to_text import NepaliSpeechRecognizer
 from services.cpu_language_model import CPUQwenLanguageModel
 
 from services.cpu_speech_to_text import CPUWhisperRecognizer
+
+from services.groq_models import (
+    GroqLanguageModel,
+    GroqSpeechRecognizer
+)
 
 from services.text_to_speech import KalaTextToSpeech
 
@@ -36,43 +42,58 @@ def create_assistant(
     # Actual AI inference mode
     if settings.ai_mode == "real":
 
-        # Lightweight CPU implementation
-        if settings.ai_device == "cpu":
+        # Lightweight hosted inference
+        if settings.ai_provider == "groq":
 
-            speech_recognizer = CPUWhisperRecognizer(
-                model_path=settings.cpu_whisper_model_path
+            speech_recognizer = GroqSpeechRecognizer(
+                api_key=settings.groq_api_key
             )
 
-            language_model = CPUQwenLanguageModel(
-                model_path=settings.cpu_qwen_model_path
+            language_model = GroqLanguageModel(
+                api_key=settings.groq_api_key
             )
 
-        # Original GPU implementation
-        elif settings.ai_device == "cuda":
+        # Existing local inference
+        elif settings.ai_provider == "local":
 
-            speech_recognizer = NepaliSpeechRecognizer()
+            if settings.ai_device == "cpu":
 
-            language_model = QwenLanguageModel()
+                speech_recognizer = CPUWhisperRecognizer(
+                    model_path=settings.cpu_whisper_model_path
+                )
+
+                language_model = CPUQwenLanguageModel(
+                    model_path=settings.cpu_qwen_model_path
+                )
+
+            elif settings.ai_device == "cuda":
+
+                speech_recognizer = NepaliSpeechRecognizer()
+
+                language_model = QwenLanguageModel()
+
+            else:
+
+                raise ValueError(
+                    "Unsupported AI device."
+                )
 
         else:
 
             raise ValueError(
-                "Unsupported AI device."
+                "Unsupported AI provider."
             )
 
-        # Kala is shared by CPU and GPU modes
+        # Kala is shared by all real inference modes
         text_to_speech = KalaTextToSpeech()
 
-        # Load selected Qwen model
         language_model.load()
 
-        # Load selected Whisper model
         speech_recognizer.load()
 
-        # Initialize Kala
         text_to_speech.initialize()
 
-        # Warm up Kala voice engine
+        # Warm up Kala
         text_to_speech.synthesize("नमस्ते।")
 
         return AgroSenseAssistant(
@@ -81,4 +102,6 @@ def create_assistant(
             text_to_speech=text_to_speech
         )
 
-    raise ValueError("Unsupported AI mode.")
+    raise ValueError(
+        "Unsupported AI mode."
+    )

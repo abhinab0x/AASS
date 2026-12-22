@@ -1,7 +1,8 @@
+
 import os
 
 from pathlib import Path
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal
 
 
@@ -32,6 +33,13 @@ class Settings:
 
     cpu_qwen_model_path: Path = (
         DEFAULT_CPU_QWEN_PATH
+    )
+
+    ai_provider: Literal["local", "groq"] = "local"
+
+    groq_api_key: str = field(
+        default="",
+        repr=False
     )
 
 
@@ -84,6 +92,32 @@ def load_settings() -> Settings:
             "AGROSENSE_AI_DEVICE must be 'cuda' or 'cpu'."
         )
 
+    provider = os.getenv(
+        "AGROSENSE_AI_PROVIDER",
+        "local"
+    ).strip().lower()
+
+    if provider not in ("local", "groq"):
+
+        raise ValueError(
+            "AGROSENSE_AI_PROVIDER must be 'local' or 'groq'."
+        )
+
+    groq_api_key = os.getenv(
+        "GROQ_API_KEY",
+        ""
+    ).strip()
+
+    if (
+        mode == "real"
+        and provider == "groq"
+        and not groq_api_key
+    ):
+
+        raise ValueError(
+            "GROQ_API_KEY is required for Groq mode."
+        )
+
     whisper_path = load_model_path(
         "AGROSENSE_CPU_WHISPER_MODEL",
         DEFAULT_CPU_WHISPER_PATH
@@ -98,5 +132,7 @@ def load_settings() -> Settings:
         ai_mode=mode,
         ai_device=device,
         cpu_whisper_model_path=whisper_path,
-        cpu_qwen_model_path=qwen_path
+        cpu_qwen_model_path=qwen_path,
+        ai_provider=provider,
+        groq_api_key=groq_api_key
     )
