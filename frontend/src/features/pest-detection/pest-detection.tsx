@@ -3,6 +3,7 @@ import { useState } from 'react';
 import {
   ActivityIndicator,
   Image,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -18,6 +19,7 @@ import {
   ImagePlus,
   ScanSearch,
   Leaf,
+  Camera,
 } from 'lucide-react-native';
 
 import { Palette } from '@/constants/design';
@@ -85,6 +87,59 @@ export default function PestDetectionScreen() {
 
       setError("Unable to select an image.");
 
+    }
+  }
+
+  // ========================================
+  // CAPTURE IMAGE USING MOBILE CAMERA
+  // ========================================
+
+  async function takePhoto() {
+    if (loading) {
+      return;
+    }
+
+    try {
+      setError(null);
+
+      // Request camera permission
+      const permission =
+        await ImagePicker.requestCameraPermissionsAsync();
+
+      if (!permission.granted) {
+        setError("Please allow camera access to capture an image.");
+        return;
+      }
+
+      // Open mobile camera
+      const captured =
+        await ImagePicker.launchCameraAsync({
+          mediaTypes: ['images'],
+          allowsEditing: false,
+          quality: 0.8,
+        });
+
+      if (captured.canceled) {
+        return;
+      }
+
+      const asset = captured.assets[0];
+
+      // Validate image size
+      if (
+        asset.fileSize &&
+        asset.fileSize > 10 * 1024 * 1024
+      ) {
+        setError("Please capture an image smaller than 10 MB.");
+        return;
+      }
+
+      // Store captured image for pest prediction
+      setImage(asset);
+      setResult(null);
+
+    } catch {
+      setError("Unable to capture an image.");
     }
   }
 
@@ -217,6 +272,33 @@ export default function PestDetectionScreen() {
 
           )}
 
+          {/* ======================================== */}
+          {/* MOBILE CAMERA BUTTON                     */}
+          {/* ======================================== */}
+
+          {Platform.OS !== 'web' && (
+            <Pressable
+              style={[
+                styles.secondaryButton,
+                { backgroundColor: '#F0FDF4' },
+                loading && styles.disabled,
+              ]}
+              onPress={takePhoto}
+              disabled={loading}
+              accessibilityRole="button"
+              accessibilityLabel="Take pest photo"
+            >
+              <Camera
+                size={23}
+                color={Palette.primary}
+              />
+
+              <Text style={styles.secondaryText}>
+                Take Photo
+              </Text>
+            </Pressable>
+          )}
+
 
           {/* DETECT BUTTON */}
 
@@ -224,7 +306,7 @@ export default function PestDetectionScreen() {
             style={[
               styles.detectButton,
               (!image || loading) &&
-                styles.disabled,
+              styles.disabled,
             ]}
             onPress={detectPest}
             disabled={!image || loading}
