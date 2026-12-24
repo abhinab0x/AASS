@@ -184,9 +184,19 @@ CORS_ALLOWED_ORIGINS = [
     "http://localhost:19006",
     "http://127.0.0.1:19006",
 ]
+
+# Trained pest classification model
 PEST_MODEL_PATH = (
     BASE_DIR.parent
     / "trained models"
     / "pest-detection"
-    / "best .pt"
+    / "pest-model.pt"
+)
+
+# Pretrained pest detection model (YOLO11s)
+PEST_DETECTOR_PATH = (
+    BASE_DIR.parent
+    / "trained models"
+    / "pest-detection"
+    / "pest-detector.pt"
 )
