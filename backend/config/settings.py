@@ -200,3 +200,11 @@ PEST_DETECTOR_PATH = (
     / "pest-detection"
     / "pest-detector.pt"
 )
+
+# Plant detection model
+PLANT_VALIDATOR_PATH = (
+    BASE_DIR.parent
+    / "trained models"
+    / "pest-detection"
+    / "plant-worldv2.pt"
+)
