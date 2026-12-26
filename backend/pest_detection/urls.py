@@ -1,5 +1,5 @@
 from django.urls import path
-from .views import PestDetectionView
+from .clip_views import PestDetectionView
 
 urlpatterns = [
     path(
