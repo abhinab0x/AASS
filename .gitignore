@@ -13,3 +13,4 @@ staticfiles/
 
 # Environment files
 .DS_Store
+.venv
